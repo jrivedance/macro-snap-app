@@ -775,7 +775,7 @@
           <div class="full">
             <label for="geminiModelSelect">Model</label>
             <select id="geminiModelSelect">
-              <option value="gemini-2.5-flash">gemini-2.5-flash (Fast & reliable)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast & reliable)</option>
               <option value="gemini-helium">gemini-helium (Balanced)</option>
               <option value="gemini-4-carbon">gemini-4-carbon (Highest reasoning)</option>
             </select>
@@ -1322,13 +1322,13 @@
     // --- Gemini AI (Photo Snap + Smart Text Food Lookup with Auto-Fallback) ---
     const GEMINI_KEY_STORAGE = "macrosnap_gemini_api_key";
     const GEMINI_MODEL_STORAGE = "macrosnap_gemini_model";
-    const GEMINI_FALLBACK_ORDER = ["gemini-2.5-flash", "gemini-helium", "gemini-4-carbon"];
+    const GEMINI_FALLBACK_ORDER = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-carbon"];
     let pendingSnapBase64 = null;
     let pendingSnapMime = "image/jpeg";
 
     function loadGeminiSettingsUI() {
       const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
-      const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-2.5-flash";
+      const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-3.5-flash-lite";
       document.getElementById("geminiApiKeyInput").value = savedKey;
       const modelSel = document.getElementById("geminiModelSelect");
       if ([...modelSel.options].some(o => o.value === savedModel)) {
@@ -1391,13 +1391,13 @@
 
     function isRetryableGeminiError(status, msg) {
       const m = String(msg || "").toLowerCase();
-      return status === 429 || status === 500 || status === 503 || status === 504 ||
-        m.includes("high demand") || m.includes("overloaded") ||
+      return status === 404 || status === 429 || status === 500 || status === 503 || status === 504 ||
+        m.includes("no longer available") || m.includes("high demand") || m.includes("overloaded") ||
         m.includes("unavailable") || m.includes("rate limit") || m.includes("try again");
     }
 
     async function callGeminiNutrition(parts, apiKey) {
-      const preferred = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-2.5-flash";
+      const preferred = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-3.5-flash-lite";
       const models = [preferred, ...GEMINI_FALLBACK_ORDER.filter(m => m !== preferred)];
       let lastErr = null;
 
