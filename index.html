@@ -1,1543 +1,1589 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MacroSnap</title>
+  <title>MacroSnap — Photo-to-Macro Food Logger & Fat-Loss Tracker</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="MacroSnap" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#09090b" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        }
+      }
+    };
+  </script>
   <style>
-    :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #334155;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-dark: #0284c7;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
-      --radius: 14px;
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
     body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.22s ease-out forwards; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 84px;
-      min-height: 100vh;
     }
-
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    header h1 {
-      margin: 0;
-      font-size: 1.15rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    header .subtitle {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    main {
-      max-width: 480px;
-      margin: 0 auto;
-      padding: 14px 16px;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-      margin-bottom: 14px;
-    }
-
-    .card-title {
-      font-size: 0.95rem;
-      font-weight: 600;
-      margin: 0 0 10px 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    /* Date Bar */
-    .date-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-
-    .date-bar button {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .date-bar .date-label {
-      flex: 1;
-      text-align: center;
-      font-weight: 600;
-      font-size: 0.98rem;
-    }
-
-    /* Macro Progress */
-    .kcal-hero {
-      text-align: center;
-      padding: 6px 0 12px;
-    }
-
-    .kcal-hero .big {
-      font-size: 2rem;
-      font-weight: 800;
-      line-height: 1.1;
-    }
-
-    .kcal-hero .sub {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .progress-track {
-      height: 10px;
-      background: var(--bg);
-      border-radius: 999px;
-      overflow: hidden;
-      margin: 6px 0;
-    }
-
-    .progress-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.25s ease;
-    }
-
-    .macro-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-top: 10px;
-    }
-
-    .macro-box {
-      background: var(--bg);
-      border-radius: 10px;
-      padding: 8px;
-      text-align: center;
-    }
-
-    .macro-box .label {
-      font-size: 0.72rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .macro-box .val {
-      font-size: 0.95rem;
-      font-weight: 700;
-      margin-top: 2px;
-    }
-
-    /* Forms */
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .form-grid .full { grid-column: 1 / -1; }
-
-    label {
-      display: block;
-      font-size: 0.76rem;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    input, select, textarea {
-      width: 100%;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 10px;
-      font-size: 0.95rem;
-      font-family: inherit;
-    }
-
-    input:focus, select:focus {
-      outline: 2px solid var(--accent);
-      border-color: transparent;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border: none;
-      border-radius: 10px;
-      padding: 11px 14px;
-      font-size: 0.92rem;
-      font-weight: 600;
-      cursor: pointer;
-      width: 100%;
-    }
-
-    .btn-primary { background: var(--accent); color: #082f49; }
-    .btn-secondary { background: var(--surface-2); color: var(--text); }
-    .btn-danger { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
-    .btn-sm { padding: 6px 10px; font-size: 0.8rem; width: auto; }
-
-    .btn-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 10px;
-    }
-
-    /* Quick-Add Chips */
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-
-    .chip {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 999px;
-      padding: 6px 11px;
-      font-size: 0.78rem;
-      cursor: pointer;
-    }
-
-    /* Entry List */
-    .entry-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .entry-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      gap: 10px;
-    }
-
-    .entry-info { flex: 1; min-width: 0; }
-    .entry-name { font-weight: 600; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .entry-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-    .entry-kcal { font-weight: 700; font-size: 0.92rem; text-align: right; white-space: nowrap; }
-
-    /* Calendar (Stacked Month/Week Toggle) */
-    .cal-header-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .cal-nav-btn {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 7px 12px;
-      font-size: 0.95rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .cal-month-title {
-      flex: 1;
-      text-align: center;
-      font-weight: 700;
-      font-size: 1rem;
-    }
-
-    .cal-toggle-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
-      margin-bottom: 12px;
-      width: 100%;
-    }
-
-    .cal-toggle-btn {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 0.85rem;
-      padding: 7px 10px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-
-    .cal-toggle-btn.active {
-      background: var(--accent);
-      color: #082f49;
-    }
-
-    .cal-weekdays, .cal-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
-    }
-
-    .cal-weekdays div {
-      text-align: center;
-      font-size: 0.7rem;
-      color: var(--muted);
-      font-weight: 600;
-      padding-bottom: 4px;
-    }
-
-    .cal-day {
-      aspect-ratio: 1;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-      position: relative;
-    }
-
-    .cal-day.empty {
-      background: transparent;
-      border-color: transparent;
-      cursor: default;
-    }
-
-    .cal-day.today {
-      border-color: var(--accent);
-    }
-
-    .cal-day.selected {
-      outline: 2px solid var(--text);
-      outline-offset: -2px;
-    }
-
-    .cal-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      margin-top: 3px;
-    }
-
-    .dot-green { background: var(--green); }
-    .dot-amber { background: var(--amber); }
-    .dot-red { background: var(--red); }
-
-    /* Stats */
-    .stat-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .stat-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-    }
-
-    .stat-box .label { font-size: 0.74rem; color: var(--muted); }
-    .stat-box .value { font-size: 1.25rem; font-weight: 800; margin-top: 3px; }
-
-    /* Bottom Nav */
-    nav.bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: rgba(15, 23, 42, 0.96);
-      backdrop-filter: blur(12px);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-      z-index: 30;
-    }
-
-    .nav-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-size: 0.78rem;
-      font-weight: 600;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-      padding: 6px 0;
-      cursor: pointer;
-    }
-
-    .nav-btn.active { color: var(--accent); }
-    .nav-icon { font-size: 1.2rem; line-height: 1; }
-
-    .view { display: none; }
-    .view.active { display: block; }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 23, 0.78);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 50;
-    }
-
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 18px;
-      width: 100%;
-      max-width: 380px;
-    }
-
-    .modal h3 { margin: 0 0 8px 0; font-size: 1.05rem; }
-    .modal p { margin: 0 0 14px 0; font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
-
-    .toast {
-      position: fixed;
-      top: 68px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      z-index: 60;
-      display: none;
-    }
-
-    /* Photo Snap (Gemini AI) */
-    .snap-preview-wrap {
-      display: none;
-      margin-top: 10px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-    }
-
-    .snap-preview-wrap.visible { display: block; }
-
-    .snap-preview-img {
-      width: 100%;
-      max-height: 220px;
-      object-fit: cover;
-      border-radius: 8px;
-      display: block;
-      margin-bottom: 8px;
-    }
-
-    .snap-result-note {
-      margin-top: 10px;
-      padding: 9px 11px;
-      background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 10px;
-      font-size: 0.82rem;
-      color: var(--text);
-      line-height: 1.4;
-      display: none;
-    }
-
-    .snap-result-note.visible { display: block; }
-
-    .snap-error {
-      margin-top: 8px;
-      padding: 8px 10px;
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      border-radius: 10px;
-      font-size: 0.8rem;
-      color: #fca5a5;
-      display: none;
-    }
-
-    .snap-error.visible { display: block; }
-
-    .key-status {
-      font-size: 0.78rem;
-      color: var(--muted);
-      margin-top: 6px;
-    }
-
-    .key-status.ok { color: var(--green); }
-
-    .empty-state {
-      text-align: center;
-      color: var(--muted);
-      font-size: 0.85rem;
-      padding: 14px 0;
-    }
+    input[type="number"] { -moz-appearance: textfield; }
   </style>
 </head>
-<body>
-  <header>
-    <div>
-      <h1>MacroSnap</h1>
-      <div class="subtitle" id="headerTarget">Target: 2,000 kcal · 170g P</div>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen pb-28 antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-full bg-zinc-800/95 border border-zinc-700 text-white text-xs font-semibold shadow-2xl backdrop-blur">
+    <span id="toast-icon">✓</span>
+    <span id="toast-msg">Saved</span>
+  </div>
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
+    <div class="max-w-lg mx-auto px-4 pt-3 pb-2.5 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shrink-0 shadow-lg shadow-emerald-950/60">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-extrabold tracking-tight text-white leading-none">MacroSnap</h1>
+              <span id="storage-badge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-800/60 text-[9px] font-bold text-emerald-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Saved locally
+              </span>
+            </div>
+            <p id="header-date" class="text-[11px] font-medium text-zinc-400 mt-0.5 truncate">Today</p>
+          </div>
+        </div>
+
+        <button id="open-targets-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 active:scale-95 transition text-xs font-semibold text-zinc-200 shrink-0">
+          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+          </svg>
+          Targets
+        </button>
+      </div>
+
+
     </div>
-    <button class="btn btn-secondary btn-sm" id="jumpTodayBtn">Today</button>
   </header>
 
-  <main>
-    <!-- TODAY / LOG VIEW -->
-    <section id="view-today" class="view active">
-      <div class="date-bar">
-        <button id="prevDayBtn" aria-label="Previous day">‹</button>
-        <div class="date-label" id="activeDateLabel">Today</div>
-        <button id="nextDayBtn" aria-label="Next day">›</button>
+  <main class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+
+    <!-- ===================================================== -->
+    <!-- VIEW 1: TODAY / LOG                                   -->
+    <!-- ===================================================== -->
+    <div id="view-today" class="space-y-4 animate-fade-in">
+
+      <!-- Editing Past Date Banner -->
+      <div id="selected-date-banner" class="hidden items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-indigo-950/70 border border-indigo-800/70 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-indigo-300 font-bold shrink-0">Backfilling:</span>
+          <span id="banner-date-label" class="text-white font-semibold truncate">Date</span>
+        </div>
+        <button type="button" id="jump-today-btn" class="px-2.5 py-1 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold shrink-0 transition">
+          Back to Today
+        </button>
       </div>
 
-      <div class="card">
-        <div class="kcal-hero">
-          <div class="big" id="kcalRemaining">2,000</div>
-          <div class="sub" id="kcalSummary">kcal remaining · 0 / 2,000 eaten</div>
-        </div>
-        <div class="progress-track">
-          <div class="progress-fill" id="kcalBar" style="width: 0%; background: var(--accent);"></div>
-        </div>
-        <div class="macro-grid">
-          <div class="macro-box">
-            <div class="label">Protein</div>
-            <div class="val" id="pSummary">0 / 170g</div>
-          </div>
-          <div class="macro-box">
-            <div class="label">Carbs</div>
-            <div class="val" id="cSummary">0 / 195g</div>
-          </div>
-          <div class="macro-box">
-            <div class="label">Fat</div>
-            <div class="val" id="fSummary">0 / 60g</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">
-          Snap Meal Photo
-          <span style="font-size:0.74rem; color:var(--accent); font-weight:600;">Gemini AI</span>
-        </h2>
-        <div class="btn-row" style="margin-top:0;">
-          <button class="btn btn-primary" id="takePhotoBtn" type="button">📷 Take Photo</button>
-          <button class="btn btn-secondary" id="choosePhotoBtn" type="button">🖼️ Choose Photo</button>
-        </div>
-        <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" />
-        <input type="file" id="libraryInput" accept="image/*" style="display:none;" />
-
-        <div class="snap-preview-wrap" id="snapPreviewWrap">
-          <img id="snapPreviewImg" class="snap-preview-img" alt="Meal preview" />
-          <label for="snapNoteInput">Optional Note (portion, brand, sauce, etc.)</label>
-          <input id="snapNoteInput" type="text" placeholder="e.g., half portion, grilled in 1 tbsp oil" />
-          <div class="btn-row">
-            <button class="btn btn-primary" id="analyzePhotoBtn" type="button">✨ Analyze with Gemini</button>
-            <button class="btn btn-secondary" id="clearPhotoBtn" type="button">Remove</button>
-          </div>
-        </div>
-
-        <div class="snap-result-note" id="snapResultNote"></div>
-        <div class="snap-error" id="snapError"></div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">
-          Smart Food Lookup
-          <span style="font-size:0.74rem; color:var(--accent); font-weight:600;">Gemini AI</span>
-        </h2>
-        <label for="aiFoodQuery">Describe what you ate</label>
-        <input id="aiFoodQuery" type="text" placeholder="e.g., 2 scrambled eggs and 1 slice sourdough toast" />
-        <div class="btn-row">
-          <button class="btn btn-primary" id="aiFindBtn" type="button">✨ Find Macros</button>
-          <button class="btn btn-secondary" id="aiFindLogBtn" type="button">⚡ Find &amp; Log</button>
-        </div>
-        <div class="snap-result-note" id="aiTextResultNote"></div>
-        <div class="snap-error" id="aiTextError"></div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">Quick Add & Manual Entry</h2>
-        <div class="chips" id="quickAddChips">
-          <button class="chip" data-name="Whey Shake" data-k="130" data-p="25" data-c="3" data-f="2">Whey Shake</button>
-          <button class="chip" data-name="Chicken Rice Bowl" data-k="520" data-p="48" data-c="54" data-f="11">Chicken Bowl</button>
-          <button class="chip" data-name="Greek Yogurt Cup" data-k="150" data-p="20" data-c="10" data-f="0">Greek Yogurt</button>
-          <button class="chip" data-name="3 Eggs + Whites" data-k="290" data-p="34" data-c="2" data-f="15">Eggs + Whites</button>
-        </div>
-
-        <form id="entryForm" class="form-grid">
-          <div class="full">
-            <label for="foodName">Food / Meal Name</label>
-            <input id="foodName" type="text" placeholder="e.g., Turkey bowl" required />
-          </div>
-          <div>
-            <label for="foodKcal">Calories (kcal)</label>
-            <input id="foodKcal" type="number" inputmode="decimal" min="0" step="any" placeholder="450" required />
-          </div>
-          <div>
-            <label for="foodMult">Portion Multiplier</label>
-            <input id="foodMult" type="number" inputmode="decimal" min="0.1" step="any" value="1" />
-          </div>
-          <div>
-            <label for="foodP">Protein (g)</label>
-            <input id="foodP" type="number" inputmode="decimal" min="0" step="any" value="0" />
-          </div>
-          <div>
-            <label for="foodC">Carbs (g)</label>
-            <input id="foodC" type="number" inputmode="decimal" min="0" step="any" value="0" />
-          </div>
-          <div>
-            <label for="foodF">Fat (g)</label>
-            <input id="foodF" type="number" inputmode="decimal" min="0" step="any" value="0" />
-          </div>
-          <div style="display:flex; align-items:flex-end;">
-            <button type="submit" class="btn btn-primary">+ Log Food</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">
-          Logged Today
-          <span style="font-size:0.78rem; color:var(--muted);" id="entryCount">0 items</span>
-        </h2>
-        <div class="entry-list" id="entryList"></div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">Morning Weigh-In</h2>
-        <form id="weightForm" style="display:flex; gap:8px; align-items:flex-end;">
-          <div style="flex:1;">
-            <label for="weightInput">Body Weight (lbs)</label>
-            <input id="weightInput" type="number" inputmode="decimal" step="0.1" placeholder="e.g., 198.4" />
-          </div>
-          <button type="submit" class="btn btn-secondary" style="width:auto; padding:10px 14px;">Save</button>
-        </form>
-      </div>
-    </section>
-
-    <!-- CALENDAR VIEW -->
-    <section id="view-calendar" class="view">
-      <div class="card">
-        <div class="cal-header-top">
-          <button class="cal-nav-btn" id="calPrevBtn" aria-label="Previous period">‹</button>
-          <div class="cal-month-title" id="calTitle">Month Year</div>
-          <button class="cal-nav-btn" id="calNextBtn" aria-label="Next period">›</button>
-        </div>
-
-        <!-- Stacked full-width Month / Week toggle -->
-        <div class="cal-toggle-row" role="tablist" aria-label="Calendar view mode">
-          <button class="cal-toggle-btn active" id="modeMonthBtn" type="button">Month</button>
-          <button class="cal-toggle-btn" id="modeWeekBtn" type="button">Week</button>
-        </div>
-
-        <div class="cal-weekdays">
-          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
-        </div>
-        <div class="cal-grid" id="calGrid"></div>
-      </div>
-
-      <div class="card" id="calDayDetail">
-        <h2 class="card-title" id="calDetailTitle">Selected Day</h2>
-        <div id="calDetailBody" class="empty-state">Tap any day above to inspect totals.</div>
-        <button class="btn btn-secondary" id="openSelectedDayBtn" style="margin-top:10px;">Open in Today / Log</button>
-      </div>
-    </section>
-
-    <!-- STATS & BACKUP VIEW -->
-    <section id="view-stats" class="view">
-      <div class="card">
-        <h2 class="card-title">7-Day Averages</h2>
-        <div class="stat-grid">
-          <div class="stat-box">
-            <div class="label">Avg Calories</div>
-            <div class="value" id="statAvgKcal">—</div>
-          </div>
-          <div class="stat-box">
-            <div class="label">Avg Protein</div>
-            <div class="value" id="statAvgP">—</div>
-          </div>
-          <div class="stat-box">
-            <div class="label">Days Logged (7d)</div>
-            <div class="value" id="statDaysLogged">0 / 7</div>
-          </div>
-          <div class="stat-box">
-            <div class="label">Latest Weight</div>
-            <div class="value" id="statWeight">—</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">Daily Targets</h2>
-        <form id="targetsForm" class="form-grid">
-          <div>
-            <label for="tKcal">Calories (kcal)</label>
-            <input id="tKcal" type="number" inputmode="numeric" required />
-          </div>
-          <div>
-            <label for="tP">Protein (g)</label>
-            <input id="tP" type="number" inputmode="numeric" required />
-          </div>
-          <div>
-            <label for="tC">Carbs (g)</label>
-            <input id="tC" type="number" inputmode="numeric" required />
-          </div>
-          <div>
-            <label for="tF">Fat (g)</label>
-            <input id="tF" type="number" inputmode="numeric" required />
-          </div>
-          <div class="full">
-            <button type="submit" class="btn btn-primary">Save Targets</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">Gemini AI Settings</h2>
-        <p style="font-size:0.8rem; color:var(--muted); margin:0 0 10px 0;">
-          Stored only in this browser (never uploaded to GitHub or included in JSON backups).
-          Get a key at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" style="color:var(--accent);">Google AI Studio</a>.
-        </p>
-        <form id="geminiSettingsForm" class="form-grid">
-          <div class="full">
-            <label for="geminiApiKeyInput">Gemini API Key</label>
-            <div style="display:flex; gap:8px;">
-              <input id="geminiApiKeyInput" type="password" placeholder="AIza..." autocomplete="off" style="flex:1;" />
-              <button type="button" class="btn btn-secondary btn-sm" id="toggleKeyVisBtn">Show</button>
+      <!-- Daily Progress Summary Card -->
+      <section class="bg-zinc-900 rounded-3xl p-5 shadow-lg border border-zinc-800/80">
+        <div class="flex items-center gap-4">
+          <!-- SVG Calorie Ring -->
+          <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+            <svg class="w-full h-full" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="#27272a" stroke-width="10" />
+              <circle id="cal-ring" class="progress-ring-circle" cx="60" cy="60" r="50" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="cal-remaining" class="text-xl font-extrabold text-white leading-none">2,000</span>
+              <span id="cal-remaining-label" class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 mt-1">kcal left</span>
             </div>
           </div>
-          <div class="full">
-            <label for="geminiModelSelect">Model</label>
-            <select id="geminiModelSelect">
-              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast & reliable)</option>
+
+          <!-- Macro Progress Bars -->
+          <div class="flex-1 min-w-0 space-y-2.5">
+            <div class="flex items-baseline justify-between text-xs border-b border-zinc-800/80 pb-1.5">
+              <span class="text-zinc-400 font-medium">Consumed</span>
+              <span class="font-bold text-white"><span id="cal-eaten">0</span> <span class="text-zinc-500 font-normal">/ <span id="cal-target-display">2,000</span> kcal</span></span>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-emerald-400">Protein</span>
+                <span class="font-semibold text-zinc-200"><span id="pro-eaten">0</span>g <span class="text-zinc-500 font-normal">/ <span id="pro-target-display">170</span>g</span></span>
+              </div>
+              <div class="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                <div id="pro-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-indigo-400">Carbs</span>
+                <span class="font-semibold text-zinc-200"><span id="carb-eaten">0</span>g <span class="text-zinc-500 font-normal">/ <span id="carb-target-display">195</span>g</span></span>
+              </div>
+              <div class="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                <div id="carb-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-amber-400">Fat</span>
+                <span class="font-semibold text-zinc-200"><span id="fat-eaten">0</span>g <span class="text-zinc-500 font-normal">/ <span id="fat-target-display">60</span>g</span></span>
+              </div>
+              <div class="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                <div id="fat-bar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mini Stats Row -->
+        <div class="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-zinc-800/80 text-center">
+          <div class="bg-zinc-950/60 border border-zinc-800/60 rounded-2xl py-2 px-1">
+            <div id="stat-meals-count" class="text-sm font-bold text-white">0</div>
+            <div class="text-[10px] font-medium text-zinc-400">Meals</div>
+          </div>
+          <div class="bg-emerald-950/40 border border-emerald-900/50 rounded-2xl py-2 px-1">
+            <div id="stat-protein-pct" class="text-sm font-bold text-emerald-400">0%</div>
+            <div class="text-[10px] font-medium text-emerald-300/80">Protein Goal</div>
+          </div>
+          <div class="bg-indigo-950/40 border border-indigo-900/50 rounded-2xl py-2 px-1">
+            <div id="stat-cal-pct" class="text-sm font-bold text-indigo-400">0%</div>
+            <div class="text-[10px] font-medium text-indigo-300/80">Calorie Goal</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick-Add Favorites Row -->
+      <section class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Quick-Add Meal Plan Favorites</h2>
+          <span class="text-[10px] text-zinc-500">Tap to log</span>
+        </div>
+        <div id="favorites-grid" class="grid grid-cols-2 gap-2"></div>
+      </section>
+
+      <!-- Logging Switcher: Snap Photo vs Manual Entry -->
+      <section class="bg-zinc-900 rounded-3xl p-4 shadow-lg border border-zinc-800/80 space-y-4">
+        <div class="grid grid-cols-2 gap-1 p-1 bg-zinc-950 rounded-2xl border border-zinc-800">
+          <button type="button" id="tab-photo-btn" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition bg-zinc-800 text-white shadow-sm">
+            <span>📸</span> Snap Photo
+          </button>
+          <button type="button" id="tab-manual-btn" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition text-zinc-400 hover:text-zinc-200">
+            <span>✏️</span> Manual Entry
+          </button>
+        </div>
+
+        <!-- PANEL A: Snap Photo -->
+        <div id="panel-photo" class="space-y-3">
+          <label for="food-photo-input" class="block cursor-pointer">
+            <div id="upload-placeholder" class="border-2 border-dashed border-zinc-700 hover:border-emerald-500/70 rounded-2xl p-6 text-center bg-zinc-950/60 transition">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-950/80 border border-emerald-800/60 flex items-center justify-center text-2xl mb-2">📷</div>
+              <p class="text-sm font-bold text-white">Take or Upload a Food Photo</p>
+              <p class="text-[11px] text-zinc-400 mt-1">AI estimates macros & portions — or try a sample below</p>
+            </div>
+            <div id="upload-preview-wrap" class="hidden relative rounded-2xl overflow-hidden border border-zinc-700 bg-zinc-950">
+              <img id="upload-preview-img" src="" alt="Food preview" class="w-full h-48 object-cover" />
+              <button type="button" id="clear-photo-btn" class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-zinc-900/90 border border-zinc-700 text-white text-[11px] font-bold">Remove</button>
+            </div>
+          </label>
+          <input id="food-photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="food-library-input" type="file" accept="image/*" class="hidden" />
+          <button type="button" id="choose-library-btn" class="w-full py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-semibold transition">
+            🖼️ Choose from Photo Library
+          </button>
+
+          <!-- Context Chips -->
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-chip="No oil added" class="chip-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-700 bg-zinc-950/60 text-zinc-300 hover:border-emerald-500/60 transition">No oil added</button>
+            <button type="button" data-chip="Half portion" class="chip-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-700 bg-zinc-950/60 text-zinc-300 hover:border-emerald-500/60 transition">Half portion</button>
+            <button type="button" data-chip="Restaurant meal" class="chip-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-700 bg-zinc-950/60 text-zinc-300 hover:border-emerald-500/60 transition">Restaurant</button>
+            <button type="button" data-chip="Extra protein" class="chip-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-700 bg-zinc-950/60 text-zinc-300 hover:border-emerald-500/60 transition">Extra protein</button>
+          </div>
+
+          <button type="button" id="analyze-btn" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-sm font-bold shadow-lg shadow-emerald-950/50 transition">
+            Analyze Photo with AI
+          </button>
+
+          <p id="photo-error" class="hidden text-xs text-amber-300 bg-amber-950/50 border border-amber-800/60 rounded-xl px-3 py-2"></p>
+
+          <!-- Fallback Sample Meals -->
+          <div class="pt-2 border-t border-zinc-800/80">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2">Or test with a sample meal</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-sample="chicken_bowl" class="sample-btn py-2 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 transition">
+                🍗 Chicken Rice Bowl
+              </button>
+              <button type="button" data-sample="eggs_toast" class="sample-btn py-2 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 transition">
+                🍳 3 Eggs & Toast
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL B: Manual Entry -->
+        <div id="panel-manual" class="hidden space-y-4">
+          <!-- AI Estimate from Text Bar -->
+          <div class="bg-zinc-950/70 border border-zinc-800 rounded-2xl p-3 space-y-2">
+            <label for="manual-ai-text" class="block text-[11px] font-bold text-indigo-400 uppercase tracking-wider">AI Estimate from Text</label>
+            <div class="flex gap-2">
+              <input id="manual-ai-text" type="text" placeholder='e.g. "2 slices pepperoni pizza & protein shake"'
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500" />
+              <button type="button" id="manual-ai-btn" class="shrink-0 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+                Estimate
+              </button>
+            </div>
+            <p id="manual-ai-error" class="hidden text-[11px] text-amber-300"></p>
+          </div>
+
+          <!-- Direct Manual Entry Form -->
+          <form id="manual-log-form" class="space-y-3">
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label for="manual-name" class="block text-[11px] font-semibold text-zinc-400 mb-1">Meal Name</label>
+                <input id="manual-name" type="text" required placeholder="e.g. Turkey Wrap"
+                  class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label for="manual-type" class="block text-[11px] font-semibold text-zinc-400 mb-1">Meal</label>
+                <select id="manual-type" class="w-full px-2.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500">
+                  <option value="Breakfast">Breakfast</option>
+                  <option value="Lunch" selected>Lunch</option>
+                  <option value="Dinner">Dinner</option>
+                  <option value="Snack">Snack</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2">
+              <label class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+                <span class="block text-[9px] font-bold uppercase text-zinc-400">Calories</span>
+                <input id="manual-cal" type="number" inputmode="decimal" required min="0" step="any" placeholder="500"
+                  class="w-full bg-transparent text-sm font-extrabold text-white text-center focus:outline-none mt-0.5" />
+              </label>
+              <label class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+                <span class="block text-[9px] font-bold uppercase text-emerald-400">Protein (g)</span>
+                <input id="manual-pro" type="number" inputmode="decimal" required min="0" step="any" placeholder="45"
+                  class="w-full bg-transparent text-sm font-extrabold text-emerald-400 text-center focus:outline-none mt-0.5" />
+              </label>
+              <label class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+                <span class="block text-[9px] font-bold uppercase text-indigo-400">Carbs (g)</span>
+                <input id="manual-carb" type="number" inputmode="decimal" min="0" step="any" placeholder="40"
+                  class="w-full bg-transparent text-sm font-extrabold text-indigo-400 text-center focus:outline-none mt-0.5" />
+              </label>
+              <label class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+                <span class="block text-[9px] font-bold uppercase text-amber-400">Fat (g)</span>
+                <input id="manual-fat" type="number" inputmode="decimal" min="0" step="any" placeholder="12"
+                  class="w-full bg-transparent text-sm font-extrabold text-amber-400 text-center focus:outline-none mt-0.5" />
+              </label>
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-sm font-bold transition shadow-lg shadow-emerald-950/50">
+              Add Manual Meal to Log
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Editable Macro Review Card -->
+      <section id="review-card" class="hidden bg-zinc-900 rounded-3xl p-5 shadow-xl border-2 border-emerald-500/60 space-y-4 animate-fade-in">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex-1 min-w-0">
+            <input id="review-title" type="text" class="w-full text-base font-extrabold text-white bg-transparent border-b border-zinc-700 focus:border-emerald-500 focus:outline-none pb-1" />
+            <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+              <span id="review-confidence" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-950 text-emerald-300 border border-emerald-800/60">high confidence</span>
+              <span id="review-assumptions" class="text-[11px] text-zinc-400"></span>
+            </div>
+          </div>
+          <button type="button" id="close-review-btn" class="p-1.5 rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-white transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Portion Multipliers -->
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Portion</span>
+          <div class="flex gap-1.5">
+            <button type="button" data-mult="0.5" class="mult-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-zinc-700 bg-zinc-950 text-zinc-300 transition">0.5×</button>
+            <button type="button" data-mult="1" class="mult-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-950 text-emerald-300 transition">1×</button>
+            <button type="button" data-mult="1.5" class="mult-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-zinc-700 bg-zinc-950 text-zinc-300 transition">1.5×</button>
+            <button type="button" data-mult="2" class="mult-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-zinc-700 bg-zinc-950 text-zinc-300 transition">2×</button>
+          </div>
+        </div>
+
+        <!-- Editable Food Items -->
+        <div id="review-items-list" class="space-y-2"></div>
+
+        <!-- Totals Summary -->
+        <div class="grid grid-cols-4 gap-2 text-center bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3">
+          <div>
+            <div id="review-total-cal" class="text-sm font-extrabold text-white">0</div>
+            <div class="text-[10px] text-zinc-500">kcal</div>
+          </div>
+          <div>
+            <div id="review-total-pro" class="text-sm font-extrabold text-emerald-400">0g</div>
+            <div class="text-[10px] text-zinc-500">Protein</div>
+          </div>
+          <div>
+            <div id="review-total-carb" class="text-sm font-extrabold text-indigo-400">0g</div>
+            <div class="text-[10px] text-zinc-500">Carbs</div>
+          </div>
+          <div>
+            <div id="review-total-fat" class="text-sm font-extrabold text-amber-400">0g</div>
+            <div class="text-[10px] text-zinc-500">Fat</div>
+          </div>
+        </div>
+
+        <button type="button" id="log-meal-btn" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-lg transition">
+          Log Meal
+        </button>
+      </section>
+
+      <!-- Daily Workout & Habit Check-In Card -->
+      <section class="bg-zinc-900 rounded-3xl p-4 shadow-lg border border-zinc-800/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Daily Training & Habits</h2>
+          <span id="daily-workout-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">Rest / None</span>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-workout="Home Upper" class="workout-chip px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-zinc-700 bg-zinc-950 text-zinc-300 transition">Home Upper</button>
+          <button type="button" data-workout="PF Lower" class="workout-chip px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-zinc-700 bg-zinc-950 text-zinc-300 transition">PF Lower</button>
+          <button type="button" data-workout="PF Upper" class="workout-chip px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-zinc-700 bg-zinc-950 text-zinc-300 transition">PF Upper</button>
+          <button type="button" data-workout="Home Lower" class="workout-chip px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-zinc-700 bg-zinc-950 text-zinc-300 transition">Home Lower</button>
+          <button type="button" data-workout="Bike / Core" class="workout-chip px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-zinc-700 bg-zinc-950 text-zinc-300 transition">Bike / Core</button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <label class="bg-zinc-950/70 border border-zinc-800 rounded-xl px-2.5 py-2">
+            <span class="block text-[9px] font-bold uppercase text-zinc-500">Weight (lbs)</span>
+            <input id="today-weight-input" type="number" step="0.1" placeholder="198.0"
+              class="w-full bg-transparent text-xs font-bold text-white focus:outline-none mt-0.5" />
+          </label>
+          <label class="bg-zinc-950/70 border border-zinc-800 rounded-xl px-2.5 py-2">
+            <span class="block text-[9px] font-bold uppercase text-zinc-500">Steps</span>
+            <input id="today-steps-input" type="number" step="100" placeholder="8500"
+              class="w-full bg-transparent text-xs font-bold text-white focus:outline-none mt-0.5" />
+          </label>
+          <div class="bg-zinc-950/70 border border-zinc-800 rounded-xl px-2.5 py-2 flex flex-col justify-between">
+            <span class="block text-[9px] font-bold uppercase text-sky-400">Water (oz)</span>
+            <div class="flex items-center justify-between gap-1 mt-0.5">
+              <button type="button" id="water-minus-btn" class="w-5 h-5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center justify-center">−</button>
+              <span id="today-water-val" class="text-xs font-bold text-sky-300">0</span>
+              <button type="button" id="water-plus-btn" class="w-5 h-5 rounded-md bg-sky-900 hover:bg-sky-800 text-sky-200 text-xs font-bold flex items-center justify-center">+</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Daily Food Log -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 id="log-section-title" class="text-sm font-bold text-white">Today's Food Log</h2>
+          <button id="clear-log-btn" type="button" class="text-[11px] font-bold text-rose-400 hover:text-rose-300 hidden">Reset Day</button>
+        </div>
+        <div id="log-empty-state" class="bg-zinc-900/60 border border-dashed border-zinc-800 rounded-2xl p-6 text-center text-xs text-zinc-500">
+          No meals logged for this date yet. Snap a photo, tap a favorite, or use Manual Entry above.
+        </div>
+        <div id="food-log-list" class="space-y-2"></div>
+      </section>
+    </div>
+
+    <!-- ===================================================== -->
+    <!-- VIEW 2: CALENDAR                                      -->
+    <!-- ===================================================== -->
+    <div id="view-calendar" class="hidden space-y-4 animate-fade-in">
+      <section class="bg-zinc-900 rounded-3xl p-4 shadow-lg border border-zinc-800/80 space-y-3.5">
+        <div class="flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" id="cal-prev-btn" class="p-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <h2 id="cal-month-title" class="text-sm font-extrabold text-white text-center flex-1 truncate">Month Year</h2>
+            <button type="button" id="cal-next-btn" class="p-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+          <div class="grid grid-cols-2 p-1 bg-zinc-950 rounded-xl border border-zinc-800 text-[11px] font-bold w-full">
+            <button type="button" id="cal-mode-month" class="py-1.5 rounded-lg bg-zinc-800 text-white transition text-center">Month</button>
+            <button type="button" id="cal-mode-week" class="py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 transition text-center">Week</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] font-semibold text-zinc-400">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> On Target</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Off Target</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full border border-rose-500 bg-rose-950/60"></span> Missed</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span> Workout</span>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-zinc-500">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+
+        <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+      </section>
+
+      <!-- Selected Day Detail Panel -->
+      <section class="bg-zinc-900 rounded-3xl p-5 shadow-lg border border-zinc-800/80 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 id="cal-detail-date" class="text-base font-extrabold text-white">Selected Date</h3>
+            <p id="cal-detail-status" class="text-xs font-semibold text-emerald-400 mt-0.5">Status</p>
+          </div>
+          <button type="button" id="cal-log-date-btn" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-sm shrink-0">
+            Log / Edit This Day
+          </button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 text-center bg-zinc-950/70 border border-zinc-800 rounded-2xl p-3">
+          <div><div id="cal-detail-cal" class="text-sm font-extrabold text-white">0</div><div class="text-[10px] text-zinc-500">kcal</div></div>
+          <div><div id="cal-detail-pro" class="text-sm font-extrabold text-emerald-400">0g</div><div class="text-[10px] text-zinc-500">Protein</div></div>
+          <div><div id="cal-detail-carb" class="text-sm font-extrabold text-indigo-400">0g</div><div class="text-[10px] text-zinc-500">Carbs</div></div>
+          <div><div id="cal-detail-fat" class="text-sm font-extrabold text-amber-400">0g</div><div class="text-[10px] text-zinc-500">Fat</div></div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="bg-zinc-950/60 border border-zinc-800 rounded-xl p-2">
+            <div id="cal-detail-workout" class="font-bold text-sky-400 truncate">—</div>
+            <div class="text-[10px] text-zinc-500">Workout</div>
+          </div>
+          <div class="bg-zinc-950/60 border border-zinc-800 rounded-xl p-2">
+            <div id="cal-detail-weight" class="font-bold text-white">—</div>
+            <div class="text-[10px] text-zinc-500">Weight</div>
+          </div>
+          <div class="bg-zinc-950/60 border border-zinc-800 rounded-xl p-2">
+            <div id="cal-detail-steps-water" class="font-bold text-zinc-200">—</div>
+            <div class="text-[10px] text-zinc-500">Steps / Water</div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 pt-2 border-t border-zinc-800/80">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Meals</div>
+          <div id="cal-detail-meals" class="space-y-1.5 text-xs"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================== -->
+    <!-- VIEW 3: STATS & INSIGHTS                              -->
+    <!-- ===================================================== -->
+    <div id="view-stats" class="hidden space-y-4 animate-fade-in">
+
+      <section class="grid grid-cols-2 gap-2.5">
+        <div class="bg-zinc-900 rounded-3xl p-4 border border-zinc-800/80">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Current Streak</div>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span id="stat-current-streak" class="text-2xl font-extrabold text-white">0</span>
+            <span class="text-xs font-semibold text-zinc-400">days</span>
+          </div>
+          <div class="text-[11px] text-zinc-500 mt-1">Best: <span id="stat-best-streak" class="text-zinc-300 font-semibold">0</span> days</div>
+        </div>
+        <div class="bg-zinc-900 rounded-3xl p-4 border border-zinc-800/80">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-rose-400">Missed Days</div>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span id="stat-missed-week" class="text-2xl font-extrabold text-white">0</span>
+            <span class="text-xs font-semibold text-zinc-400">this wk</span>
+          </div>
+          <div class="text-[11px] text-zinc-500 mt-1">Last 30d: <span id="stat-missed-30" class="text-zinc-300 font-semibold">0</span> days</div>
+        </div>
+      </section>
+
+      <section class="bg-zinc-900 rounded-3xl p-5 border border-zinc-800/80 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-extrabold text-white">Averages & Adherence</h2>
+            <p id="stats-range-subtitle" class="text-[11px] text-zinc-400">Based on logged days</p>
+          </div>
+          <div class="flex p-1 bg-zinc-950 rounded-xl border border-zinc-800 text-[11px] font-bold">
+            <button type="button" data-range="7" class="stats-range-btn px-2.5 py-1 rounded-lg bg-zinc-800 text-white transition">7d</button>
+            <button type="button" data-range="30" class="stats-range-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-zinc-200 transition">30d</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-zinc-950/70 border border-zinc-800 rounded-2xl p-3">
+            <div class="text-[10px] font-bold uppercase text-zinc-500">Avg Calories</div>
+            <div id="stat-avg-cal" class="text-lg font-extrabold text-white mt-0.5">0</div>
+            <div id="stat-avg-delta" class="text-[11px] font-semibold text-emerald-400 mt-0.5">0 vs goal</div>
+          </div>
+          <div class="bg-zinc-950/70 border border-zinc-800 rounded-2xl p-3">
+            <div class="text-[10px] font-bold uppercase text-zinc-500">Goal Adherence</div>
+            <div id="stat-adherence-pct" class="text-lg font-extrabold text-emerald-400 mt-0.5">0%</div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">±10% kcal & 150g+ P</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-emerald-950/30 border border-emerald-900/50 rounded-2xl py-2.5">
+            <div id="stat-avg-pro" class="text-sm font-extrabold text-emerald-400">0g</div>
+            <div class="text-[10px] text-emerald-300/70">Avg Protein</div>
+          </div>
+          <div class="bg-indigo-950/30 border border-indigo-900/50 rounded-2xl py-2.5">
+            <div id="stat-avg-carb" class="text-sm font-extrabold text-indigo-400">0g</div>
+            <div class="text-[10px] text-indigo-300/70">Avg Carbs</div>
+          </div>
+          <div class="bg-amber-950/30 border border-amber-900/50 rounded-2xl py-2.5">
+            <div id="stat-avg-fat" class="text-sm font-extrabold text-amber-400">0g</div>
+            <div class="text-[10px] text-amber-300/70">Avg Fat</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10-Day Calorie Bar Chart -->
+      <section class="bg-zinc-900 rounded-3xl p-5 border border-zinc-800/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-extrabold text-white">Calorie Intake (Last 10 Days)</h2>
+            <p class="text-[11px] text-zinc-400">Dashed line = <span id="chart-target-label">2,000</span> kcal target</p>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300">kcal</span>
+        </div>
+        <div id="calorie-chart-wrap" class="w-full h-44 relative"></div>
+      </section>
+
+      <!-- Weight Trend Line Chart -->
+      <section class="bg-zinc-900 rounded-3xl p-5 border border-zinc-800/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-extrabold text-white">Weight Trend</h2>
+            <p class="text-[11px] text-zinc-400">Morning weigh-ins (lbs)</p>
+          </div>
+          <span id="weight-latest-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-800/60">— lbs</span>
+        </div>
+        <div id="weight-chart-wrap" class="w-full h-40 relative"></div>
+      </section>
+
+      <!-- Weekly Workouts & Habits Summary -->
+      <section class="bg-zinc-900 rounded-3xl p-5 border border-zinc-800/80 space-y-3">
+        <h2 class="text-sm font-extrabold text-white">Workouts & Habits (Last 7 Days)</h2>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-zinc-950/70 border border-zinc-800 rounded-2xl p-3">
+            <div id="stat-workouts-week" class="text-lg font-extrabold text-emerald-400">0/4</div>
+            <div class="text-[10px] text-zinc-400">Workouts</div>
+          </div>
+          <div class="bg-zinc-950/70 border border-zinc-800 rounded-2xl p-3">
+            <div id="stat-avg-steps" class="text-lg font-extrabold text-white">0</div>
+            <div class="text-[10px] text-zinc-400">Avg Steps</div>
+          </div>
+          <div class="bg-zinc-950/70 border border-zinc-800 rounded-2xl p-3">
+            <div id="stat-avg-water" class="text-lg font-extrabold text-sky-400">0</div>
+            <div class="text-[10px] text-zinc-400">Avg oz Water</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Gemini AI Settings -->
+      <section class="bg-zinc-900 rounded-3xl p-5 border border-zinc-800/80 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-white">Gemini AI Settings</h2>
+            <p class="text-[11px] text-zinc-400 mt-0.5">
+              Saved only on this device (never uploaded to GitHub or included in backups). Get a key at
+              <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" class="text-emerald-400 underline">Google AI Studio</a>.
+            </p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800/60 shrink-0">AI</span>
+        </div>
+
+        <form id="gemini-settings-form" class="space-y-3">
+          <div>
+            <label for="gemini-api-key-input" class="block text-[11px] font-semibold text-zinc-400 mb-1">Gemini API Key</label>
+            <div class="flex gap-2">
+              <input id="gemini-api-key-input" type="password" placeholder="AIza..." autocomplete="off"
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500" />
+              <button type="button" id="toggle-key-vis-btn" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold shrink-0">Show</button>
+            </div>
+          </div>
+          <div>
+            <label for="gemini-model-select" class="block text-[11px] font-semibold text-zinc-400 mb-1">Model</label>
+            <select id="gemini-model-select" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500">
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast &amp; recommended)</option>
               <option value="gemini-helium">gemini-helium (Balanced)</option>
               <option value="gemini-4-carbon">gemini-4-carbon (Highest reasoning)</option>
             </select>
-            <div style="font-size:0.72rem; color:var(--muted); margin-top:4px;">If a model has high demand, MacroSnap automatically retries the others.</div>
+            <p class="text-[10px] text-zinc-500 mt-1">If a model is busy or unavailable, MacroSnap automatically retries the others.</p>
           </div>
-          <div class="full">
-            <button type="submit" class="btn btn-primary">Save AI Settings</button>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="submit" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Save AI Settings</button>
+            <button type="button" id="reload-app-btn" class="py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold transition">↻ Reload Latest</button>
           </div>
+          <p id="gemini-key-status" class="text-[11px] text-zinc-400"></p>
         </form>
-        <div class="key-status" id="geminiKeyStatus"></div>
-      </div>
+      </section>
 
-      <div class="card">
-        <h2 class="card-title">Backup & Restore (JSON)</h2>
-        <p style="font-size:0.82rem; color:var(--muted); margin:0 0 10px 0;">
-          Your logs live in this browser's local storage. Export a JSON backup anytime or restore on a new device.
-        </p>
-        <div class="btn-row">
-          <button class="btn btn-primary" id="exportJsonBtn" type="button">Export JSON</button>
-          <button class="btn btn-secondary" id="importJsonBtn" type="button">Import JSON</button>
+      <!-- Backup & Restore Section -->
+      <section class="bg-zinc-900 rounded-3xl p-5 border border-zinc-800/80 space-y-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-white">Backup & Restore</h2>
+            <p class="text-[11px] text-zinc-400 mt-0.5">Export all localStorage logs, targets, and settings to JSON or restore from a backup file.</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-800 text-zinc-300 shrink-0">JSON</span>
         </div>
-        <input type="file" id="importFileInput" accept="application/json,.json" style="display:none;" />
-        <button class="btn btn-secondary" id="reloadAppBtn" type="button" style="margin-top:10px;">↻ Reload Latest Version</button>
-        <button class="btn btn-danger" id="clearAllBtn" type="button" style="margin-top:10px;">Clear All Data</button>
-      </div>
-    </section>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" id="export-json-btn" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-xs font-bold transition shadow-lg shadow-emerald-950/50">
+            <span>⬇</span> Export JSON
+          </button>
+          <label for="import-json-input" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-zinc-950 hover:bg-zinc-800 active:scale-[0.99] border border-zinc-700 text-zinc-100 text-xs font-bold transition cursor-pointer">
+            <span>⬆</span> Import JSON
+          </label>
+          <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+
+        <div id="backup-status" class="hidden text-xs rounded-2xl px-3.5 py-2.5 border"></div>
+      </section>
+
+      <!-- Clear Data / Fresh Start -->
+      <section class="bg-zinc-900/60 rounded-3xl p-4 border border-zinc-800/80 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold text-zinc-200">Fresh Start</div>
+          <div class="text-[11px] text-zinc-500">Clear all sample/logged data and start clean.</div>
+        </div>
+        <button type="button" id="open-fresh-modal-btn" class="shrink-0 px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-800/70 text-rose-300 text-xs font-bold transition">
+          Clear Data
+        </button>
+      </section>
+    </div>
+
   </main>
 
-  <!-- Import Confirmation Modal -->
-  <div class="modal-backdrop" id="importModal">
-    <div class="modal">
-      <h3>Restore Backup</h3>
-      <p id="importModalSummary">Ready to import backup data.</p>
-      <div class="btn-row">
-        <button class="btn btn-primary" id="confirmMergeBtn" type="button">Merge Data</button>
-        <button class="btn btn-danger" id="confirmReplaceBtn" type="button">Replace All</button>
+  <!-- Import JSON Merge / Replace Confirmation Modal -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Restore JSON Backup</h3>
+          <p id="import-file-name" class="text-[11px] text-zinc-400 truncate max-w-[240px]">backup.json</p>
+        </div>
+        <button type="button" id="close-import-modal" class="p-1.5 rounded-full text-zinc-400 hover:bg-zinc-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
       </div>
-      <button class="btn btn-secondary" id="cancelImportBtn" type="button" style="margin-top:8px;">Cancel</button>
+
+      <div class="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-1.5 text-xs">
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Days in backup</span>
+          <span id="import-days-count" class="font-bold text-white">0</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Total meals</span>
+          <span id="import-meals-count" class="font-bold text-emerald-400">0</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Backup targets</span>
+          <span id="import-targets-summary" class="font-bold text-zinc-200">—</span>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-zinc-400 leading-relaxed">
+        <strong class="text-emerald-400">Merge</strong> combines backup days with existing logs (backup wins on matching dates). <strong class="text-rose-400">Replace</strong> wipes current logs and targets first.
+      </p>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" id="confirm-merge-btn" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Merge Data</button>
+        <button type="button" id="confirm-replace-btn" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">Replace All</button>
+      </div>
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <!-- Reset Day Modal -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-xs p-5 shadow-2xl space-y-4 animate-fade-in text-center">
+      <div class="w-11 h-11 rounded-2xl bg-rose-950/70 border border-rose-800/60 mx-auto flex items-center justify-center text-rose-400 text-lg font-bold">!</div>
+      <div>
+        <h3 class="text-base font-extrabold text-white">Reset This Day?</h3>
+        <p class="text-xs text-zinc-400 mt-1">This removes all meals logged for the selected date.</p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" id="cancel-reset-btn" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition">Cancel</button>
+        <button type="button" id="confirm-reset-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">Reset Day</button>
+      </div>
+    </div>
+  </div>
 
-  <nav class="bottom-nav">
-    <button class="nav-btn active" data-view="today">
-      <span class="nav-icon">🍽️</span>
-      <span>Today / Log</span>
-    </button>
-    <button class="nav-btn" data-view="calendar">
-      <span class="nav-icon">📅</span>
-      <span>Calendar</span>
-    </button>
-    <button class="nav-btn" data-view="stats">
-      <span class="nav-icon">📊</span>
-      <span>Stats</span>
-    </button>
-  </nav>
+  <!-- Clear All Data Modal -->
+  <div id="fresh-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-xs p-5 shadow-2xl space-y-4 animate-fade-in text-center">
+      <div class="w-11 h-11 rounded-2xl bg-rose-950/70 border border-rose-800/60 mx-auto flex items-center justify-center text-rose-400 text-lg font-bold">!</div>
+      <div>
+        <h3 class="text-base font-extrabold text-white">Clear All Data?</h3>
+        <p class="text-xs text-zinc-400 mt-1">This permanently deletes all logged meals, workouts, and weigh-ins across every date.</p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" id="cancel-fresh-btn" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition">Cancel</button>
+        <button type="button" id="confirm-fresh-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Targets Editor Modal -->
+  <div id="targets-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Daily Targets</h3>
+          <p class="text-xs text-zinc-400">Default: 2,000 kcal / 170g P / 195g C / 60g F</p>
+        </div>
+        <button type="button" id="close-targets-modal" class="p-1.5 rounded-full text-zinc-400 hover:bg-zinc-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 mb-1">Calories (kcal)</label>
+          <input id="input-target-cal" type="number" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-bold text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-emerald-400 mb-1">Protein (g)</label>
+            <input id="input-target-pro" type="number" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-bold text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-indigo-400 mb-1">Carbs (g)</label>
+            <input id="input-target-carb" type="number" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-bold text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-amber-400 mb-1">Fat (g)</label>
+            <input id="input-target-fat" type="number" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-bold text-white focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button type="button" id="reset-targets-btn" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition">Reset</button>
+        <button type="button" id="save-targets-btn" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Save Targets</button>
+      </div>
+    </div>
+  </div>
 
   <script>
-    const STORAGE_KEY = "macrosnap_v1_state";
-
-    const DEFAULT_STATE = {
-      targets: { kcal: 2000, p: 170, c: 195, f: 60 },
-      logs: {},     // { "YYYY-MM-DD": [{ id, name, kcal, p, c, f, mult }] }
-      weights: {}   // { "YYYY-MM-DD": 198.5 }
+    // =========================================================
+    // CONFIG, CONSTANTS & SAFE STORAGE
+    // =========================================================
+    const DEFAULT_TARGETS = { calories: 2000, protein: 170, carbs: 195, fat: 60 };
+    const STORAGE_KEYS = {
+      targets: 'macrosnap_targets_v3',
+      days: 'macrosnap_days_v3',
+      settings: 'macrosnap_settings_v3',
     };
 
-    function toDateKey(date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, "0");
-      const d = String(date.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
+    const FAVORITES = [
+      {
+        meal_title: 'Greek Yogurt + Whey',
+        confidence: 'high',
+        assumptions: ['1 cup nonfat Greek yogurt', '1 scoop whey protein'],
+        items: [
+          { name: 'Nonfat Greek yogurt', grams: 225, calories: 130, protein_g: 23, carbs_g: 9, fat_g: 0 },
+          { name: 'Whey protein powder', grams: 32, calories: 120, protein_g: 24, carbs_g: 3, fat_g: 1 },
+        ]
+      },
+      {
+        meal_title: 'Chicken Rice Bowl',
+        confidence: 'high',
+        assumptions: ['6 oz cooked chicken breast', '3/4 cup jasmine rice', 'broccoli + salsa'],
+        items: [
+          { name: 'Chicken breast', grams: 170, calories: 280, protein_g: 52, carbs_g: 0, fat_g: 6 },
+          { name: 'Jasmine rice', grams: 150, calories: 205, protein_g: 4, carbs_g: 45, fat_g: 0 },
+          { name: 'Broccoli & salsa', grams: 120, calories: 40, protein_g: 3, carbs_g: 8, fat_g: 0 },
+        ]
+      },
+      {
+        meal_title: 'Turkey Wrap',
+        confidence: 'high',
+        assumptions: ['6 oz lean turkey', '2 high-fiber tortillas', 'spinach & mustard'],
+        items: [
+          { name: 'Lean turkey breast', grams: 170, calories: 240, protein_g: 42, carbs_g: 2, fat_g: 7 },
+          { name: 'High-fiber tortillas', grams: 90, calories: 140, protein_g: 10, carbs_g: 30, fat_g: 4 },
+        ]
+      },
+      {
+        meal_title: '3 Eggs & Toast',
+        confidence: 'high',
+        assumptions: ['3 large eggs + 1/2 cup whites', '2 slices whole-grain toast'],
+        items: [
+          { name: '3 whole eggs', grams: 150, calories: 215, protein_g: 18, carbs_g: 1, fat_g: 15 },
+          { name: 'Liquid egg whites', grams: 120, calories: 60, protein_g: 13, carbs_g: 1, fat_g: 0 },
+          { name: 'Whole-grain toast', grams: 60, calories: 160, protein_g: 8, carbs_g: 28, fat_g: 2 },
+        ]
+      }
+    ];
+
+    const SAMPLE_MEALS = {
+      chicken_bowl: {
+        meal_title: 'Chicken Rice Bowl',
+        confidence: 'high',
+        assumptions: ['6 oz grilled chicken', '3/4 cup cooked white rice', 'steamed broccoli'],
+        items: [
+          { name: 'Chicken breast', grams: 170, calories: 280, protein_g: 52, carbs_g: 0, fat_g: 6 },
+          { name: 'White rice', grams: 150, calories: 205, protein_g: 4, carbs_g: 45, fat_g: 0 },
+          { name: 'Broccoli', grams: 100, calories: 35, protein_g: 3, carbs_g: 7, fat_g: 0 },
+        ]
+      },
+      eggs_toast: {
+        meal_title: '3 Eggs & Toast',
+        confidence: 'high',
+        assumptions: ['3 large eggs + egg whites', '2 slices whole-grain toast'],
+        items: [
+          { name: '3 whole eggs', grams: 150, calories: 215, protein_g: 18, carbs_g: 1, fat_g: 15 },
+          { name: 'Egg whites (1/2 cup)', grams: 120, calories: 60, protein_g: 13, carbs_g: 1, fat_g: 0 },
+          { name: 'Whole-grain toast', grams: 60, calories: 160, protein_g: 8, carbs_g: 28, fat_g: 2 },
+        ]
+      }
+    };
+
+    function safeLoadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function safeSaveJSON(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        const badge = document.getElementById('storage-badge');
+        if (badge) badge.textContent = 'Memory only';
+      }
+    }
+
+    function toDateKey(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     function parseDateKey(key) {
-      const [y, m, d] = key.split("-").map(Number);
+      const [y, m, d] = key.split('-').map(Number);
       return new Date(y, m - 1, d);
     }
 
-    function formatPrettyDate(key) {
-      const todayKey = toDateKey(new Date());
-      if (key === todayKey) return "Today";
+    function getTodayKey() { return toDateKey(new Date()); }
+
+    function formatDisplayDate(key) {
       const d = parseDateKey(key);
-      return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      const base = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      return key === getTodayKey() ? `Today • ${base}` : base;
     }
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
-        const parsed = JSON.parse(raw);
-        return {
-          targets: { ...DEFAULT_STATE.targets, ...(parsed.targets || {}) },
-          logs: parsed.logs && typeof parsed.logs === "object" ? parsed.logs : {},
-          weights: parsed.weights && typeof parsed.weights === "object" ? parsed.weights : {}
-        };
-      } catch {
-        return structuredClone(DEFAULT_STATE);
-      }
-    }
-
-    let state = loadState();
-    let activeDateKey = toDateKey(new Date());
-    let calCursor = new Date();
-    let calMode = "month"; // "month" | "week"
-    let pendingImportData = null;
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.style.display = "block";
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2200);
-    }
-
-    function getDayTotals(dateKey) {
-      const items = state.logs[dateKey] || [];
-      return items.reduce(
-        (acc, item) => ({
-          kcal: acc.kcal + Number(item.kcal || 0),
-          p: acc.p + Number(item.p || 0),
-          c: acc.c + Number(item.c || 0),
-          f: acc.f + Number(item.f || 0)
-        }),
-        { kcal: 0, p: 0, c: 0, f: 0 }
-      );
-    }
-
-    function renderToday() {
-      const t = state.targets;
-      document.getElementById("headerTarget").textContent =
-        `Target: ${t.kcal.toLocaleString()} kcal · ${t.p}g P`;
-      document.getElementById("activeDateLabel").textContent = formatPrettyDate(activeDateKey);
-
-      const totals = getDayTotals(activeDateKey);
-      const rem = Math.round(t.kcal - totals.kcal);
-      const pct = Math.min(100, t.kcal > 0 ? Math.round((totals.kcal / t.kcal) * 100) : 0);
-
-      document.getElementById("kcalRemaining").textContent =
-        rem >= 0 ? rem.toLocaleString() : `${Math.abs(rem).toLocaleString()} over`;
-      document.getElementById("kcalSummary").textContent =
-        `${Math.round(totals.kcal).toLocaleString()} / ${t.kcal.toLocaleString()} kcal eaten`;
-
-      const bar = document.getElementById("kcalBar");
-      bar.style.width = `${pct}%`;
-      bar.style.background =
-        totals.kcal > t.kcal * 1.05 ? "var(--red)" :
-        totals.kcal >= t.kcal * 0.85 ? "var(--green)" : "var(--accent)";
-
-      document.getElementById("pSummary").textContent = `${Math.round(totals.p)} / ${t.p}g`;
-      document.getElementById("cSummary").textContent = `${Math.round(totals.c)} / ${t.c}g`;
-      document.getElementById("fSummary").textContent = `${Math.round(totals.f)} / ${t.f}g`;
-
-      const items = state.logs[activeDateKey] || [];
-      document.getElementById("entryCount").textContent =
-        `${items.length} ${items.length === 1 ? "item" : "items"}`;
-
-      const list = document.getElementById("entryList");
-      if (!items.length) {
-        list.innerHTML = `<div class="empty-state">No entries logged for this day yet.</div>`;
-      } else {
-        list.innerHTML = items.map(item => `
-          <div class="entry-item">
-            <div class="entry-info">
-              <div class="entry-name">${escapeHtml(item.name)}</div>
-              <div class="entry-meta">P ${Math.round(item.p)}g · C ${Math.round(item.c)}g · F ${Math.round(item.f)}g${item.mult && item.mult !== 1 ? ` · ×${item.mult}` : ""}</div>
-            </div>
-            <div class="entry-kcal">${Math.round(item.kcal)} kcal</div>
-            <button class="btn btn-danger btn-sm" onclick="deleteEntry('${item.id}')" aria-label="Delete entry">✕</button>
-          </div>
-        `).join("");
-      }
-
-      document.getElementById("weightInput").value = state.weights[activeDateKey] ?? "";
+    function formatTimeNow() {
+      return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     }
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, s => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[s]));
+      return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    function deleteEntry(id) {
-      state.logs[activeDateKey] = (state.logs[activeDateKey] || []).filter(i => i.id !== id);
-      saveState();
-      renderAll();
-      showToast("Entry removed");
+    function computeTotalsFromItems(items) {
+      return (items || []).reduce((acc, item) => ({
+        calories: Math.round(acc.calories + (Number(item.calories) || 0)),
+        protein_g: Math.round(acc.protein_g + (Number(item.protein_g) || 0)),
+        carbs_g: Math.round(acc.carbs_g + (Number(item.carbs_g) || 0)),
+        fat_g: Math.round(acc.fat_g + (Number(item.fat_g) || 0)),
+      }), { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
     }
 
-    function renderCalendar() {
-      const grid = document.getElementById("calGrid");
-      const title = document.getElementById("calTitle");
-      const todayKey = toDateKey(new Date());
-      grid.innerHTML = "";
-
-      document.getElementById("modeMonthBtn").classList.toggle("active", calMode === "month");
-      document.getElementById("modeWeekBtn").classList.toggle("active", calMode === "week");
-
-      if (calMode === "month") {
-        const y = calCursor.getFullYear();
-        const m = calCursor.getMonth();
-        title.textContent = calCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-
-        const firstDay = new Date(y, m, 1).getDay();
-        const daysInMonth = new Date(y, m + 1, 0).getDate();
-
-        for (let i = 0; i < firstDay; i++) {
-          const empty = document.createElement("div");
-          empty.className = "cal-day empty";
-          grid.appendChild(empty);
-        }
-        for (let d = 1; d <= daysInMonth; d++) {
-          const key = toDateKey(new Date(y, m, d));
-          grid.appendChild(buildCalDayCell(key, d, todayKey));
-        }
-      } else {
-        const start = new Date(calCursor);
-        start.setDate(calCursor.getDate() - start.getDay());
-        const end = new Date(start);
-        end.setDate(start.getDate() + 6);
-        title.textContent = `${start.toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${end.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-
-        for (let i = 0; i < 7; i++) {
-          const cur = new Date(start);
-          cur.setDate(start.getDate() + i);
-          const key = toDateKey(cur);
-          grid.appendChild(buildCalDayCell(key, cur.getDate(), todayKey));
-        }
-      }
-
-      renderCalDayDetail();
+    function getEmptyDay() {
+      return { meals: [], workout: '', weight: null, steps: null, water: 0 };
     }
 
-    function buildCalDayCell(key, dayNum, todayKey) {
-      const cell = document.createElement("button");
-      cell.type = "button";
-      cell.className = "cal-day";
-      if (key === todayKey) cell.classList.add("today");
-      if (key === activeDateKey) cell.classList.add("selected");
+    function seedSampleDays() {
+      const data = {};
+      const today = new Date();
+      const plan = [
+        { ago: 9, cal: 2020, p: 172, c: 198, f: 58, workout: 'Home Upper', weight: 200.0, steps: 8200, water: 88, title: 'Chicken Bowls & Eggs' },
+        { ago: 8, cal: 1940, p: 168, c: 185, f: 56, workout: 'PF Lower', weight: 199.6, steps: 9400, water: 96, title: 'Turkey Skillet & Greek Yogurt' },
+        { ago: 7, cal: 2380, p: 132, c: 260, f: 88, workout: '', weight: 199.8, steps: 5100, water: 56, title: 'Restaurant Burger & Fries' },
+        { ago: 6, cal: 0, p: 0, c: 0, f: 0, workout: '', weight: null, steps: null, water: 0, title: '' },
+        { ago: 5, cal: 1980, p: 176, c: 190, f: 55, workout: 'PF Upper', weight: 199.1, steps: 8800, water: 88, title: 'Chicken Rice Bowls & Whey' },
+        { ago: 4, cal: 2050, p: 165, c: 202, f: 62, workout: 'Bike / Core', weight: 198.8, steps: 10100, water: 96, title: 'Eggs, Wrap & Lean Beef' },
+        { ago: 3, cal: 1890, p: 162, c: 175, f: 54, workout: 'Home Lower', weight: 198.4, steps: 9100, water: 80, title: 'Turkey Bowl & Cottage Cheese' },
+        { ago: 2, cal: 2290, p: 145, c: 240, f: 78, workout: '', weight: 198.7, steps: 6200, water: 64, title: 'Pizza Night & Protein Shake' },
+        { ago: 1, cal: 1990, p: 174, c: 188, f: 57, workout: 'Home Upper', weight: 198.2, steps: 8700, water: 88, title: 'Meal Prep Chicken & Eggs' },
+        { ago: 0, cal: 520, p: 59, c: 52, f: 6, workout: '', weight: 198.0, steps: 4200, water: 40, title: 'Chicken Rice Bowl' },
+      ];
 
-      const numSpan = document.createElement("span");
-      numSpan.textContent = dayNum;
-      cell.appendChild(numSpan);
-
-      const items = state.logs[key] || [];
-      if (items.length > 0) {
-        const { kcal } = getDayTotals(key);
-        const dot = document.createElement("span");
-        dot.className = "cal-dot " + (
-          kcal <= state.targets.kcal * 1.05 && kcal >= state.targets.kcal * 0.8 ? "dot-green" :
-          kcal > state.targets.kcal * 1.05 ? "dot-red" : "dot-amber"
-        );
-        cell.appendChild(dot);
-      }
-
-      cell.addEventListener("click", () => {
-        activeDateKey = key;
-        renderCalendar();
+      plan.forEach(item => {
+        const d = new Date(today);
+        d.setDate(today.getDate() - item.ago);
+        const key = toDateKey(d);
+        const meals = item.cal > 0 ? [{
+          id: 'sample_' + key,
+          time: item.ago === 0 ? '12:15 PM' : 'Logged',
+          source: item.ago === 0 ? 'Quick Add' : (item.ago % 2 === 0 ? 'Photo' : 'Manual'),
+          meal_type: item.ago === 0 ? 'Lunch' : '',
+          thumb: null,
+          meal_title: item.title,
+          totals: { calories: item.cal, protein_g: item.p, carbs_g: item.c, fat_g: item.f },
+          items: [{ name: item.title, grams: 0, calories: item.cal, protein_g: item.p, carbs_g: item.c, fat_g: item.f }],
+        }] : [];
+        data[key] = { meals, workout: item.workout, weight: item.weight, steps: item.steps, water: item.water };
       });
-      return cell;
+      return data;
     }
 
-    function renderCalDayDetail() {
-      const totals = getDayTotals(activeDateKey);
-      const items = state.logs[activeDateKey] || [];
-      document.getElementById("calDetailTitle").textContent = formatPrettyDate(activeDateKey);
-      const body = document.getElementById("calDetailBody");
-      if (!items.length && !state.weights[activeDateKey]) {
-        body.innerHTML = "No food or weight logged on this day.";
-        body.className = "empty-state";
+    // =========================================================
+    // APP STATE
+    // =========================================================
+    let targets = safeLoadJSON(STORAGE_KEYS.targets, { ...DEFAULT_TARGETS });
+    let settings = safeLoadJSON(STORAGE_KEYS.settings, { profile: '200 lb / 5\'9" Fat Loss Cut', split: '4-day Home + PF' });
+    let daysData = safeLoadJSON(STORAGE_KEYS.days, null);
+    if (!daysData) {
+      const legacy = safeLoadJSON('macrosnap_v1_state', null);
+      if (legacy && legacy.logs && Object.keys(legacy.logs).length > 0) {
+        daysData = {};
+        if (legacy.targets) {
+          targets = {
+            calories: Number(legacy.targets.kcal) || DEFAULT_TARGETS.calories,
+            protein: Number(legacy.targets.p) || DEFAULT_TARGETS.protein,
+            carbs: Number(legacy.targets.c) || DEFAULT_TARGETS.carbs,
+            fat: Number(legacy.targets.f) || DEFAULT_TARGETS.fat,
+          };
+          safeSaveJSON(STORAGE_KEYS.targets, targets);
+        }
+        Object.entries(legacy.logs).forEach(([k, items]) => {
+          const meals = (items || []).map(item => ({
+            id: String(item.id || ('meal_' + Math.random().toString(36).slice(2, 9))),
+            time: 'Imported',
+            source: 'Manual',
+            meal_type: '',
+            thumb: null,
+            meal_title: item.name || 'Meal',
+            items: [{ name: item.name || 'Meal', grams: 0, calories: Number(item.kcal) || 0, protein_g: Number(item.p) || 0, carbs_g: Number(item.c) || 0, fat_g: Number(item.f) || 0 }],
+            totals: { calories: Math.round(Number(item.kcal) || 0), protein_g: Math.round(Number(item.p) || 0), carbs_g: Math.round(Number(item.c) || 0), fat_g: Math.round(Number(item.f) || 0) }
+          }));
+          daysData[k] = { meals, workout: '', weight: legacy.weights?.[k] ?? null, steps: null, water: 0 };
+        });
+        safeSaveJSON(STORAGE_KEYS.days, daysData);
       } else {
-        body.className = "";
-        body.innerHTML = `
-          <div style="font-size:0.9rem; line-height:1.6;">
-            <strong>${Math.round(totals.kcal).toLocaleString()}</strong> / ${state.targets.kcal.toLocaleString()} kcal<br/>
-            Protein: <strong>${Math.round(totals.p)}g</strong> · Carbs: <strong>${Math.round(totals.c)}g</strong> · Fat: <strong>${Math.round(totals.f)}g</strong>
-            ${state.weights[activeDateKey] ? `<br/>Weight: <strong>${state.weights[activeDateKey]} lbs</strong>` : ""}
+        daysData = seedSampleDays();
+        safeSaveJSON(STORAGE_KEYS.days, daysData);
+      }
+    }
+
+    let selectedDateKey = getTodayKey();
+    let currentView = 'today';
+    let calViewMode = 'month';
+    let calCursorDate = new Date();
+    let statsRangeDays = 7;
+
+    let uploadedImageDataUrl = null;
+    let uploadedImageBase64 = null;
+    let uploadedImageMime = 'image/jpeg';
+    let selectedChips = new Set();
+    let activeReview = null;
+    let activeMultiplier = 1;
+    let pendingImportPayload = null;
+
+    function getDayRecord(key) {
+      if (!daysData[key]) daysData[key] = getEmptyDay();
+      return daysData[key];
+    }
+
+    function saveDays() { safeSaveJSON(STORAGE_KEYS.days, daysData); }
+
+    function getDayTotals(key) {
+      const rec = daysData[key];
+      if (!rec || !rec.meals || !rec.meals.length) {
+        return { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, count: 0 };
+      }
+      return rec.meals.reduce((acc, m) => {
+        const t = m.totals || computeTotalsFromItems(m.items);
+        return {
+          calories: acc.calories + t.calories,
+          protein_g: acc.protein_g + t.protein_g,
+          carbs_g: acc.carbs_g + t.carbs_g,
+          fat_g: acc.fat_g + t.fat_g,
+          count: acc.count + 1
+        };
+      }, { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, count: 0 });
+    }
+
+    function getDayStatus(key) {
+      const t = getDayTotals(key);
+      if (t.count === 0) return key < getTodayKey() ? 'missed' : 'empty';
+      const hitCal = t.calories >= targets.calories * 0.9 && t.calories <= targets.calories * 1.1;
+      const hitPro = t.protein_g >= 150;
+      return (hitCal && hitPro) ? 'green' : 'amber';
+    }
+
+    function showToast(msg, icon = '✓') {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }, 2200);
+    }
+
+    function setBackupStatus(msg, tone = 'info') {
+      const el = document.getElementById('backup-status');
+      el.textContent = msg;
+      el.classList.remove('hidden', 'text-emerald-300', 'bg-emerald-950/60', 'border-emerald-800/60', 'text-rose-300', 'bg-rose-950/60', 'border-rose-800/60', 'text-zinc-300', 'bg-zinc-950', 'border-zinc-800');
+      if (tone === 'success') {
+        el.classList.add('text-emerald-300', 'bg-emerald-950/60', 'border-emerald-800/60');
+      } else if (tone === 'error') {
+        el.classList.add('text-rose-300', 'bg-rose-950/60', 'border-rose-800/60');
+      } else {
+        el.classList.add('text-zinc-300', 'bg-zinc-950', 'border-zinc-800');
+      }
+    }
+
+    // =========================================================
+    // BACKUP & RESTORE (JSON EXPORT / IMPORT)
+    // =========================================================
+    function exportBackupJson() {
+      try {
+        const payload = {
+          app: 'MacroSnap',
+          version: 3,
+          exportedAt: new Date().toISOString(),
+          targets,
+          settings,
+          days: daysData,
+        };
+        const dateStr = getTodayKey();
+        const filename = `macrosnap-backup-${dateStr}.json`;
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setBackupStatus(`Exported ${filename} (${Object.keys(daysData).length} days).`, 'success');
+        showToast('Backup exported');
+      } catch {
+        setBackupStatus('Could not export JSON backup in this browser context.', 'error');
+      }
+    }
+
+    function normalizeDayRecord(raw) {
+      const base = getEmptyDay();
+      if (!raw || typeof raw !== 'object') return base;
+      const meals = Array.isArray(raw.meals) ? raw.meals.filter(m => m && typeof m === 'object').map(m => ({
+        id: String(m.id || ('meal_' + Math.random().toString(36).slice(2, 9))),
+        time: String(m.time || ''),
+        source: ['Photo', 'Manual', 'Quick Add'].includes(m.source) ? m.source : 'Manual',
+        meal_type: String(m.meal_type || ''),
+        thumb: typeof m.thumb === 'string' ? m.thumb : null,
+        meal_title: String(m.meal_title || 'Logged Meal'),
+        items: Array.isArray(m.items) ? m.items : [],
+        totals: m.totals && typeof m.totals === 'object' ? {
+          calories: Math.max(0, Math.round(Number(m.totals.calories) || 0)),
+          protein_g: Math.max(0, Math.round(Number(m.totals.protein_g) || 0)),
+          carbs_g: Math.max(0, Math.round(Number(m.totals.carbs_g) || 0)),
+          fat_g: Math.max(0, Math.round(Number(m.totals.fat_g) || 0)),
+        } : computeTotalsFromItems(m.items),
+      })) : [];
+      return {
+        meals,
+        workout: typeof raw.workout === 'string' ? raw.workout : '',
+        weight: raw.weight === null || raw.weight === '' || raw.weight === undefined ? null : Number(raw.weight),
+        steps: raw.steps === null || raw.steps === '' || raw.steps === undefined ? null : Number(raw.steps),
+        water: Math.max(0, Number(raw.water) || 0),
+      };
+    }
+
+    function validateAndParseBackup(text, fileName) {
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new Error('Invalid JSON file. Please select a valid MacroSnap backup.');
+      }
+      if (!parsed || typeof parsed !== 'object' || !parsed.days || typeof parsed.days !== 'object') {
+        throw new Error('Missing "days" object in backup JSON.');
+      }
+
+      const cleanDays = {};
+      let mealCount = 0;
+      const dateKeyRegex = /^\d{4}-\d{2}-\d{2}$/;
+      Object.entries(parsed.days).forEach(([k, v]) => {
+        if (!dateKeyRegex.test(k)) return;
+        const rec = normalizeDayRecord(v);
+        cleanDays[k] = rec;
+        mealCount += rec.meals.length;
+      });
+
+      const cleanTargets = parsed.targets && typeof parsed.targets === 'object' ? {
+        calories: Math.max(500, Number(parsed.targets.calories) || DEFAULT_TARGETS.calories),
+        protein: Math.max(10, Number(parsed.targets.protein) || DEFAULT_TARGETS.protein),
+        carbs: Math.max(0, Number(parsed.targets.carbs) || DEFAULT_TARGETS.carbs),
+        fat: Math.max(0, Number(parsed.targets.fat) || DEFAULT_TARGETS.fat),
+      } : null;
+
+      const cleanSettings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null;
+
+      return {
+        fileName,
+        days: cleanDays,
+        daysCount: Object.keys(cleanDays).length,
+        mealCount,
+        targets: cleanTargets,
+        settings: cleanSettings,
+      };
+    }
+
+    function applyImport(mode) {
+      if (!pendingImportPayload) return;
+      const { days: incomingDays, targets: incomingTargets, settings: incomingSettings, daysCount, mealCount } = pendingImportPayload;
+
+      if (mode === 'replace') {
+        daysData = incomingDays;
+        if (incomingTargets) targets = incomingTargets;
+        if (incomingSettings) settings = incomingSettings;
+      } else {
+        Object.entries(incomingDays).forEach(([k, v]) => {
+          daysData[k] = v;
+        });
+        if (incomingTargets) targets = incomingTargets;
+        if (incomingSettings) settings = incomingSettings;
+      }
+
+      saveDays();
+      safeSaveJSON(STORAGE_KEYS.targets, targets);
+      safeSaveJSON(STORAGE_KEYS.settings, settings);
+
+      pendingImportPayload = null;
+      const modal = document.getElementById('import-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+
+      renderDashboard();
+      renderLog();
+      renderCalendar();
+      renderStats();
+
+      const verb = mode === 'replace' ? 'Replaced with' : 'Merged';
+      setBackupStatus(`${verb} ${daysCount} days (${mealCount} meals) from backup.`, 'success');
+      showToast(`Backup ${mode === 'replace' ? 'restored' : 'merged'}`);
+    }
+
+    // =========================================================
+    // RENDER: TODAY / LOG
+    // =========================================================
+    function renderDashboard() {
+      const rec = getDayRecord(selectedDateKey);
+      const totals = getDayTotals(selectedDateKey);
+      const remaining = targets.calories - totals.calories;
+
+      document.getElementById('header-date').textContent = formatDisplayDate(selectedDateKey);
+      const banner = document.getElementById('selected-date-banner');
+      const isToday = selectedDateKey === getTodayKey();
+      banner.classList.toggle('hidden', isToday);
+      banner.classList.toggle('flex', !isToday);
+      document.getElementById('banner-date-label').textContent = formatDisplayDate(selectedDateKey);
+      document.getElementById('log-section-title').textContent = isToday ? "Today's Food Log" : `Log for ${formatDisplayDate(selectedDateKey)}`;
+
+      const circumference = 2 * Math.PI * 50;
+      const calPct = targets.calories > 0 ? Math.min(totals.calories / targets.calories, 1) : 0;
+      const ring = document.getElementById('cal-ring');
+      ring.style.strokeDashoffset = circumference * (1 - calPct);
+      ring.style.stroke = remaining < 0 ? '#f43f5e' : '#10b981';
+
+      document.getElementById('cal-remaining').textContent = Math.abs(Math.round(remaining)).toLocaleString();
+      const remLabel = document.getElementById('cal-remaining-label');
+      remLabel.textContent = remaining < 0 ? 'kcal over' : 'kcal left';
+      remLabel.className = `text-[10px] font-bold uppercase tracking-wider mt-1 ${remaining < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+
+      document.getElementById('cal-eaten').textContent = totals.calories.toLocaleString();
+      document.getElementById('cal-target-display').textContent = targets.calories.toLocaleString();
+
+      document.getElementById('pro-eaten').textContent = totals.protein_g;
+      document.getElementById('pro-target-display').textContent = targets.protein;
+      document.getElementById('pro-bar').style.width = `${Math.min(100, Math.round((totals.protein_g / (targets.protein || 1)) * 100))}%`;
+
+      document.getElementById('carb-eaten').textContent = totals.carbs_g;
+      document.getElementById('carb-target-display').textContent = targets.carbs;
+      document.getElementById('carb-bar').style.width = `${Math.min(100, Math.round((totals.carbs_g / (targets.carbs || 1)) * 100))}%`;
+
+      document.getElementById('fat-eaten').textContent = totals.fat_g;
+      document.getElementById('fat-target-display').textContent = targets.fat;
+      document.getElementById('fat-bar').style.width = `${Math.min(100, Math.round((totals.fat_g / (targets.fat || 1)) * 100))}%`;
+
+      document.getElementById('stat-meals-count').textContent = totals.count;
+      document.getElementById('stat-protein-pct').textContent = `${Math.round((totals.protein_g / (targets.protein || 1)) * 100)}%`;
+      document.getElementById('stat-cal-pct').textContent = `${Math.round((totals.calories / (targets.calories || 1)) * 100)}%`;
+
+      const wBadge = document.getElementById('daily-workout-badge');
+      wBadge.textContent = rec.workout || 'Rest / None';
+      wBadge.className = rec.workout
+        ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-950 text-sky-300 border border-sky-800/60'
+        : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400';
+
+      document.querySelectorAll('.workout-chip').forEach(btn => {
+        const active = btn.dataset.workout === rec.workout;
+        btn.className = active
+          ? 'workout-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-sky-500 bg-sky-950 text-sky-300 transition'
+          : 'workout-chip px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-zinc-700 bg-zinc-950 text-zinc-300 transition';
+      });
+
+      document.getElementById('today-weight-input').value = rec.weight ?? '';
+      document.getElementById('today-steps-input').value = rec.steps ?? '';
+      document.getElementById('today-water-val').textContent = rec.water || 0;
+    }
+
+    function renderFavorites() {
+      const grid = document.getElementById('favorites-grid');
+      grid.innerHTML = FAVORITES.map((fav, idx) => {
+        const t = computeTotalsFromItems(fav.items);
+        return `
+          <button type="button" data-fav-idx="${idx}" class="fav-btn text-left bg-zinc-900 hover:bg-zinc-800/90 active:scale-[0.98] border border-zinc-800 hover:border-emerald-500/50 rounded-2xl p-3 transition">
+            <div class="text-xs font-bold text-white truncate">${fav.meal_title}</div>
+            <div class="flex items-center justify-between mt-1">
+              <span class="text-[11px] font-semibold text-zinc-400">${t.calories} kcal</span>
+              <span class="text-[11px] font-bold text-emerald-400">${t.protein_g}g P</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.fav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const fav = FAVORITES[Number(btn.dataset.favIdx)];
+          const rec = getDayRecord(selectedDateKey);
+          rec.meals.unshift({
+            id: 'meal_' + Date.now(),
+            time: formatTimeNow(),
+            source: 'Quick Add',
+            meal_type: '',
+            thumb: null,
+            meal_title: fav.meal_title,
+            items: fav.items.map(i => ({ ...i })),
+            totals: computeTotalsFromItems(fav.items),
+          });
+          saveDays();
+          renderDashboard();
+          renderLog();
+          showToast(`Added ${fav.meal_title}`);
+        });
+      });
+    }
+
+    function getSourceBadgeClass(src) {
+      if (src === 'Manual') return 'bg-indigo-950 text-indigo-300 border border-indigo-800/60';
+      if (src === 'Quick Add') return 'bg-amber-950 text-amber-300 border border-amber-800/60';
+      return 'bg-emerald-950 text-emerald-300 border border-emerald-800/60';
+    }
+
+    function renderLog() {
+      const list = document.getElementById('food-log-list');
+      const empty = document.getElementById('log-empty-state');
+      const clearBtn = document.getElementById('clear-log-btn');
+      const meals = getDayRecord(selectedDateKey).meals;
+
+      if (!meals.length) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      clearBtn.classList.remove('hidden');
+
+      list.innerHTML = meals.map(m => {
+        const t = m.totals || computeTotalsFromItems(m.items);
+        const src = m.source || 'Photo';
+        const thumb = m.thumb
+          ? `<img src="${m.thumb}" alt="" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-zinc-700" />`
+          : `<div class="w-11 h-11 rounded-xl bg-zinc-800 flex items-center justify-center shrink-0 text-sm">${src === 'Manual' ? '✏️' : src === 'Quick Add' ? '⚡' : '📸'}</div>`;
+
+        return `
+          <div class="bg-zinc-900 rounded-2xl p-3 border border-zinc-800/80 flex items-center gap-3 animate-fade-in">
+            ${thumb}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-bold text-white truncate">${escapeHtml(m.meal_title)}</h3>
+                <span class="text-[10px] text-zinc-500 shrink-0">${m.time || ''}</span>
+              </div>
+              <div class="flex items-center gap-1.5 mt-1">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${getSourceBadgeClass(src)}">${src}</span>
+                ${m.meal_type ? `<span class="text-[10px] text-zinc-400">${escapeHtml(m.meal_type)}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-2.5 mt-1 text-[11px] font-semibold">
+                <span class="text-white">${t.calories} kcal</span>
+                <span class="text-emerald-400">${t.protein_g}g P</span>
+                <span class="text-indigo-400">${t.carbs_g}g C</span>
+                <span class="text-amber-400">${t.fat_g}g F</span>
+              </div>
+            </div>
+            <button type="button" data-del-id="${m.id}" class="del-log-btn px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-rose-950 text-zinc-400 hover:text-rose-300 text-[10px] font-bold transition shrink-0">Del</button>
           </div>
         `;
-      }
+      }).join('');
+
+      list.querySelectorAll('.del-log-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rec = getDayRecord(selectedDateKey);
+          rec.meals = rec.meals.filter(m => m.id !== btn.dataset.delId);
+          saveDays();
+          renderDashboard();
+          renderLog();
+          showToast('Meal deleted', '🗑️');
+        });
+      });
     }
 
-    function renderStats() {
-      const now = new Date();
-      let sumK = 0, sumP = 0, loggedDays = 0;
-
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
-        const key = toDateKey(d);
-        const items = state.logs[key] || [];
-        if (items.length) {
-          const t = getDayTotals(key);
-          sumK += t.kcal;
-          sumP += t.p;
-          loggedDays++;
-        }
-      }
-
-      document.getElementById("statAvgKcal").textContent = loggedDays ? `${Math.round(sumK / loggedDays).toLocaleString()} kcal` : "—";
-      document.getElementById("statAvgP").textContent = loggedDays ? `${Math.round(sumP / loggedDays)}g` : "—";
-      document.getElementById("statDaysLogged").textContent = `${loggedDays} / 7`;
-
-      const weightKeys = Object.keys(state.weights).sort();
-      const latestW = weightKeys.length ? state.weights[weightKeys[weightKeys.length - 1]] : null;
-      document.getElementById("statWeight").textContent = latestW ? `${latestW} lbs` : "—";
-
-      document.getElementById("tKcal").value = state.targets.kcal;
-      document.getElementById("tP").value = state.targets.p;
-      document.getElementById("tC").value = state.targets.c;
-      document.getElementById("tF").value = state.targets.f;
+    // =========================================================
+    // EDITABLE MACRO REVIEW CARD
+    // =========================================================
+    function openReviewCard(data) {
+      activeMultiplier = 1;
+      activeReview = {
+        meal_title: data.meal_title || 'Estimated Meal',
+        confidence: data.confidence || 'medium',
+        assumptions: data.assumptions || [],
+        thumb: data.thumb || null,
+        source: data.source || 'Photo',
+        baseItems: (data.items || []).map(i => ({ ...i })),
+        items: (data.items || []).map(i => ({ ...i })),
+      };
+      document.getElementById('review-title').value = activeReview.meal_title;
+      document.getElementById('review-confidence').textContent = `${activeReview.confidence} confidence`;
+      document.getElementById('review-assumptions').textContent = activeReview.assumptions.join(' • ');
+      updateMultButtons();
+      renderReviewItems();
+      const card = document.getElementById('review-card');
+      card.classList.remove('hidden');
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    function renderAll() {
-      renderToday();
-      renderCalendar();
-      renderStats();
+    function updateMultButtons() {
+      document.querySelectorAll('.mult-btn').forEach(b => {
+        const active = Number(b.dataset.mult) === activeMultiplier;
+        b.className = active
+          ? 'mult-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-950 text-emerald-300 transition'
+          : 'mult-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-zinc-700 bg-zinc-950 text-zinc-300 transition';
+      });
     }
 
-    function switchView(name) {
-      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
-      document.getElementById(`view-${name}`).classList.add("active");
-      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === name));
-      if (name === "calendar") renderCalendar();
-      if (name === "stats") renderStats();
+    function renderReviewItems() {
+      const container = document.getElementById('review-items-list');
+      container.innerHTML = activeReview.items.map((item, idx) => `
+        <div class="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-2.5 space-y-2">
+          <div class="flex items-center gap-2">
+            <input type="text" data-idx="${idx}" data-field="name" value="${escapeHtml(item.name)}"
+              class="review-item-input flex-1 text-xs font-bold text-white bg-zinc-900 px-2.5 py-1.5 rounded-lg border border-zinc-800 focus:outline-none focus:border-emerald-500" />
+            <div class="flex items-center gap-1 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1">
+              <input type="number" data-idx="${idx}" data-field="grams" value="${Math.round(item.grams || 0)}"
+                class="review-item-input w-11 text-xs font-semibold text-zinc-200 text-right bg-transparent focus:outline-none" />
+              <span class="text-[10px] text-zinc-500">g</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <label class="bg-zinc-900 border border-zinc-800 rounded-lg px-1.5 py-1 text-center">
+              <span class="block text-[9px] text-zinc-500">kcal</span>
+              <input type="number" data-idx="${idx}" step="any" data-field="calories" value="${Number((Number(item.calories) || 0).toFixed(1))}"
+                class="review-item-input w-full text-xs font-bold text-white bg-transparent text-center focus:outline-none" />
+            </label>
+            <label class="bg-zinc-900 border border-zinc-800 rounded-lg px-1.5 py-1 text-center">
+              <span class="block text-[9px] text-emerald-400">P</span>
+              <input type="number" data-idx="${idx}" step="any" data-field="protein_g" value="${Number((Number(item.protein_g) || 0).toFixed(1))}"
+                class="review-item-input w-full text-xs font-bold text-emerald-400 bg-transparent text-center focus:outline-none" />
+            </label>
+            <label class="bg-zinc-900 border border-zinc-800 rounded-lg px-1.5 py-1 text-center">
+              <span class="block text-[9px] text-indigo-400">C</span>
+              <input type="number" data-idx="${idx}" step="any" data-field="carbs_g" value="${Number((Number(item.carbs_g) || 0).toFixed(1))}"
+                class="review-item-input w-full text-xs font-bold text-indigo-400 bg-transparent text-center focus:outline-none" />
+            </label>
+            <label class="bg-zinc-900 border border-zinc-800 rounded-lg px-1.5 py-1 text-center">
+              <span class="block text-[9px] text-amber-400">F</span>
+              <input type="number" data-idx="${idx}" step="any" data-field="fat_g" value="${Number((Number(item.fat_g) || 0).toFixed(1))}"
+                class="review-item-input w-full text-xs font-bold text-amber-400 bg-transparent text-center focus:outline-none" />
+            </label>
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('.review-item-input').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const i = Number(inp.dataset.idx);
+          const f = inp.dataset.field;
+          activeReview.items[i][f] = f === 'name' ? inp.value : (Number(inp.value) || 0);
+          activeReview.baseItems[i][f] = f === 'name' ? inp.value : ((Number(inp.value) || 0) / activeMultiplier);
+          updateReviewTotals();
+        });
+      });
+
+      updateReviewTotals();
     }
 
-    // Event Listeners
-    document.querySelectorAll(".nav-btn").forEach(btn => {
-      btn.addEventListener("click", () => switchView(btn.dataset.view));
-    });
+    function updateReviewTotals() {
+      const t = computeTotalsFromItems(activeReview.items);
+      document.getElementById('review-total-cal').textContent = t.calories;
+      document.getElementById('review-total-pro').textContent = `${t.protein_g}g`;
+      document.getElementById('review-total-carb').textContent = `${t.carbs_g}g`;
+      document.getElementById('review-total-fat').textContent = `${t.fat_g}g`;
+    }
 
-    document.getElementById("jumpTodayBtn").addEventListener("click", () => {
-      activeDateKey = toDateKey(new Date());
-      calCursor = new Date();
-      renderAll();
-      switchView("today");
-    });
-
-    document.getElementById("prevDayBtn").addEventListener("click", () => {
-      const d = parseDateKey(activeDateKey);
-      d.setDate(d.getDate() - 1);
-      activeDateKey = toDateKey(d);
-      renderToday();
-    });
-
-    document.getElementById("nextDayBtn").addEventListener("click", () => {
-      const d = parseDateKey(activeDateKey);
-      d.setDate(d.getDate() + 1);
-      activeDateKey = toDateKey(d);
-      renderToday();
-    });
-
-    document.getElementById("quickAddChips").addEventListener("click", (e) => {
-      const chip = e.target.closest(".chip");
-      if (!chip) return;
-      document.getElementById("foodName").value = chip.dataset.name;
-      document.getElementById("foodKcal").value = chip.dataset.k;
-      document.getElementById("foodP").value = chip.dataset.p;
-      document.getElementById("foodC").value = chip.dataset.c;
-      document.getElementById("foodF").value = chip.dataset.f;
-      document.getElementById("foodMult").value = 1;
-      showToast(`Filled ${chip.dataset.name}`);
-    });
-
-    document.getElementById("entryForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const mult = Math.max(0.1, Number(document.getElementById("foodMult").value) || 1);
-      const entry = {
-        id: String(Date.now() + Math.random()),
-        name: document.getElementById("foodName").value.trim(),
-        kcal: Number(document.getElementById("foodKcal").value || 0) * mult,
-        p: Number(document.getElementById("foodP").value || 0) * mult,
-        c: Number(document.getElementById("foodC").value || 0) * mult,
-        f: Number(document.getElementById("foodF").value || 0) * mult,
-        mult
-      };
-      if (!state.logs[activeDateKey]) state.logs[activeDateKey] = [];
-      state.logs[activeDateKey].push(entry);
-      saveState();
-      e.target.reset();
-      document.getElementById("foodMult").value = 1;
-      renderAll();
-      showToast("Food logged!");
-    });
-
-    document.getElementById("weightForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const val = parseFloat(document.getElementById("weightInput").value);
-      if (isNaN(val) || val <= 0) {
-        delete state.weights[activeDateKey];
-      } else {
-        state.weights[activeDateKey] = Number(val.toFixed(1));
-      }
-      saveState();
-      renderStats();
-      showToast("Weight saved!");
-    });
-
-    // Calendar Controls
-    document.getElementById("modeMonthBtn").addEventListener("click", () => {
-      calMode = "month";
-      renderCalendar();
-    });
-
-    document.getElementById("modeWeekBtn").addEventListener("click", () => {
-      calMode = "week";
-      renderCalendar();
-    });
-
-    document.getElementById("calPrevBtn").addEventListener("click", () => {
-      if (calMode === "month") calCursor.setMonth(calCursor.getMonth() - 1);
-      else calCursor.setDate(calCursor.getDate() - 7);
-      renderCalendar();
-    });
-
-    document.getElementById("calNextBtn").addEventListener("click", () => {
-      if (calMode === "month") calCursor.setMonth(calCursor.getMonth() + 1);
-      else calCursor.setDate(calCursor.getDate() + 7);
-      renderCalendar();
-    });
-
-    document.getElementById("openSelectedDayBtn").addEventListener("click", () => {
-      renderToday();
-      switchView("today");
-    });
-
-    // Targets
-    document.getElementById("targetsForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      state.targets = {
-        kcal: Number(document.getElementById("tKcal").value) || 2000,
-        p: Number(document.getElementById("tP").value) || 170,
-        c: Number(document.getElementById("tC").value) || 195,
-        f: Number(document.getElementById("tF").value) || 60
-      };
-      saveState();
-      renderAll();
-      showToast("Targets updated!");
-    });
-
-    // Export JSON Backup
-    document.getElementById("exportJsonBtn").addEventListener("click", () => {
-      const dateStr = toDateKey(new Date());
-      const payload = {
-        app: "MacroSnap",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        data: state
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `macrosnap-backup-${dateStr}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast("Backup exported!");
-    });
-
-    // Import JSON Backup
-    document.getElementById("importJsonBtn").addEventListener("click", () => {
-      document.getElementById("importFileInput").click();
-    });
-
-    document.getElementById("importFileInput").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          const candidate = parsed.data ? parsed.data : parsed;
-          if (!candidate || typeof candidate !== "object" || (!candidate.logs && !candidate.targets && !candidate.weights)) {
-            throw new Error("Invalid backup format");
-          }
-          pendingImportData = {
-            targets: { ...DEFAULT_STATE.targets, ...(candidate.targets || {}) },
-            logs: candidate.logs && typeof candidate.logs === "object" ? candidate.logs : {},
-            weights: candidate.weights && typeof candidate.weights === "object" ? candidate.weights : {}
-          };
-          const dayCount = Object.keys(pendingImportData.logs).length;
-          const weightCount = Object.keys(pendingImportData.weights).length;
-          document.getElementById("importModalSummary").textContent =
-            `Found ${dayCount} logged day(s) and ${weightCount} weigh-in(s). Do you want to merge into your current data or replace everything?`;
-          document.getElementById("importModal").classList.add("open");
-        } catch {
-          showToast("Invalid JSON backup file");
-        }
-        e.target.value = "";
-      };
-      reader.readAsText(file);
-    });
-
-    document.getElementById("confirmMergeBtn").addEventListener("click", () => {
-      if (!pendingImportData) return;
-      state.targets = { ...state.targets, ...pendingImportData.targets };
-      state.weights = { ...state.weights, ...pendingImportData.weights };
-      for (const [key, items] of Object.entries(pendingImportData.logs)) {
-        const existing = state.logs[key] || [];
-        const existingIds = new Set(existing.map(i => i.id));
-        const merged = [...existing];
-        for (const item of items) {
-          if (!existingIds.has(item.id)) merged.push(item);
-        }
-        state.logs[key] = merged;
-      }
-      saveState();
-      pendingImportData = null;
-      document.getElementById("importModal").classList.remove("open");
-      renderAll();
-      showToast("Backup merged!");
-    });
-
-    document.getElementById("confirmReplaceBtn").addEventListener("click", () => {
-      if (!pendingImportData) return;
-      state = pendingImportData;
-      saveState();
-      pendingImportData = null;
-      document.getElementById("importModal").classList.remove("open");
-      renderAll();
-      showToast("Backup restored!");
-    });
-
-    document.getElementById("cancelImportBtn").addEventListener("click", () => {
-      pendingImportData = null;
-      document.getElementById("importModal").classList.remove("open");
-    });
-
-    document.getElementById("clearAllBtn").addEventListener("click", () => {
-      if (!confirm("Delete all MacroSnap logs, weights, and custom targets from this browser?")) return;
-      state = structuredClone(DEFAULT_STATE);
-      saveState();
-      renderAll();
-      showToast("All data cleared");
-    });
-
-    // --- Gemini AI (Photo Snap + Smart Text Food Lookup with Auto-Fallback) ---
-    const GEMINI_KEY_STORAGE = "macrosnap_gemini_api_key";
-    const GEMINI_MODEL_STORAGE = "macrosnap_gemini_model";
-    const GEMINI_FALLBACK_ORDER = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-carbon"];
-    let pendingSnapBase64 = null;
-    let pendingSnapMime = "image/jpeg";
+    // =========================================================
+    // GEMINI API HELPERS (localStorage key + auto-fallback)
+    // =========================================================
+    const GEMINI_KEY_STORAGE = 'macrosnap_gemini_api_key';
+    const GEMINI_MODEL_STORAGE = 'macrosnap_gemini_model';
+    const GEMINI_FALLBACK_ORDER = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-carbon'];
 
     function loadGeminiSettingsUI() {
-      const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
-      const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-3.5-flash-lite";
-      document.getElementById("geminiApiKeyInput").value = savedKey;
-      const modelSel = document.getElementById("geminiModelSelect");
-      if ([...modelSel.options].some(o => o.value === savedModel)) {
+      const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+      let savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE) || 'gemini-3.5-flash-lite';
+      if (savedModel === 'gemini-2.5-flash') {
+        savedModel = 'gemini-3.5-flash-lite';
+        localStorage.setItem(GEMINI_MODEL_STORAGE, savedModel);
+      }
+      const keyInp = document.getElementById('gemini-api-key-input');
+      const modelSel = document.getElementById('gemini-model-select');
+      const statusEl = document.getElementById('gemini-key-status');
+      if (keyInp) keyInp.value = savedKey;
+      if (modelSel && [...modelSel.options].some(o => o.value === savedModel)) {
         modelSel.value = savedModel;
       }
-      const status = document.getElementById("geminiKeyStatus");
-      if (savedKey) {
-        status.textContent = "✓ API key saved on this device";
-        status.className = "key-status ok";
-      } else {
-        status.textContent = "No API key saved yet — paste one above to enable AI food lookup & photo snap.";
-        status.className = "key-status";
+      if (statusEl) {
+        if (savedKey) {
+          statusEl.textContent = '✓ API key saved on this device';
+          statusEl.className = 'text-[11px] font-semibold text-emerald-400';
+        } else {
+          statusEl.textContent = 'No API key saved yet — paste one above to enable photo snap & AI text lookup.';
+          statusEl.className = 'text-[11px] text-zinc-400';
+        }
       }
     }
 
-    document.getElementById("toggleKeyVisBtn").addEventListener("click", () => {
-      const inp = document.getElementById("geminiApiKeyInput");
-      const btn = document.getElementById("toggleKeyVisBtn");
-      const isHidden = inp.type === "password";
-      inp.type = isHidden ? "text" : "password";
-      btn.textContent = isHidden ? "Hide" : "Show";
-    });
-
-    document.getElementById("geminiSettingsForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const key = document.getElementById("geminiApiKeyInput").value.trim();
-      const model = document.getElementById("geminiModelSelect").value;
-      if (key) localStorage.setItem(GEMINI_KEY_STORAGE, key);
-      else localStorage.removeItem(GEMINI_KEY_STORAGE);
-      localStorage.setItem(GEMINI_MODEL_STORAGE, model);
-      loadGeminiSettingsUI();
-      showToast(key ? "Gemini AI settings saved!" : "API key removed");
-    });
-
-    document.getElementById("reloadAppBtn").addEventListener("click", () => {
-      window.location.href = window.location.pathname + "?v=" + Date.now();
-    });
-
-    function setBox(id, msg) {
-      const el = document.getElementById(id);
-      if (!msg) {
-        el.textContent = "";
-        el.classList.remove("visible");
-      } else {
-        el.textContent = msg;
-        el.classList.add("visible");
-      }
+    function isRetryableGeminiError(status, msg) {
+      const m = String(msg || '').toLowerCase();
+      return status === 404 || status === 429 || status === 500 || status === 503 || status === 504 ||
+        m.includes('no longer available') || m.includes('high demand') || m.includes('overloaded') ||
+        m.includes('unavailable') || m.includes('rate limit') || m.includes('try again');
     }
 
-    function getGeminiApiKeyOrRedirect() {
-      const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+    function getGeminiKeyOrGoToStats() {
+      const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
       if (!apiKey) {
-        showToast("Add your Gemini API key in Stats");
-        switchView("stats");
-        document.getElementById("geminiApiKeyInput").focus();
+        showToast('Add your Gemini API key in Stats', '🔑');
+        const statsBtn = document.querySelector('.nav-tab-btn[data-view="stats"]');
+        if (statsBtn) statsBtn.click();
+        setTimeout(() => {
+          const inp = document.getElementById('gemini-api-key-input');
+          if (inp) { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus(); }
+        }, 120);
         return null;
       }
       return apiKey;
     }
 
-    function isRetryableGeminiError(status, msg) {
-      const m = String(msg || "").toLowerCase();
-      return status === 404 || status === 429 || status === 500 || status === 503 || status === 504 ||
-        m.includes("no longer available") || m.includes("high demand") || m.includes("overloaded") ||
-        m.includes("unavailable") || m.includes("rate limit") || m.includes("try again");
-    }
-
-    async function callGeminiNutrition(parts, apiKey) {
-      const preferred = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-3.5-flash-lite";
+    async function callGeminiWithSchema(parts, apiKey) {
+      let preferred = localStorage.getItem(GEMINI_MODEL_STORAGE) || 'gemini-3.5-flash-lite';
+      if (preferred === 'gemini-2.5-flash') preferred = 'gemini-3.5-flash-lite';
       const models = [preferred, ...GEMINI_FALLBACK_ORDER.filter(m => m !== preferred)];
       let lastErr = null;
 
+      const payload = {
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              meal_title: { type: 'STRING' },
+              confidence: { type: 'STRING', enum: ['low', 'medium', 'high'] },
+              assumptions: { type: 'ARRAY', items: { type: 'STRING' } },
+              items: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    name: { type: 'STRING' },
+                    grams: { type: 'NUMBER' },
+                    calories: { type: 'NUMBER' },
+                    protein_g: { type: 'NUMBER' },
+                    carbs_g: { type: 'NUMBER' },
+                    fat_g: { type: 'NUMBER' }
+                  },
+                  required: ['name', 'grams', 'calories', 'protein_g', 'carbs_g', 'fat_g']
+                }
+              }
+            },
+            required: ['meal_title', 'confidence', 'assumptions', 'items']
+          }
+        }
+      };
+
       for (const model of models) {
         try {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const resp = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: { responseMimeType: "application/json" }
-            })
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
           });
-
-          const data = await resp.json();
-          if (!resp.ok) {
-            const msg = data?.error?.message || `API error (${resp.status})`;
+          const data = await res.json();
+          if (!res.ok) {
+            const msg = data?.error?.message || `API error (${res.status})`;
             lastErr = new Error(msg);
-            if (isRetryableGeminiError(resp.status, msg)) continue;
+            if (isRetryableGeminiError(res.status, msg)) continue;
             throw lastErr;
           }
-
-          const rawText = (data?.candidates?.[0]?.content?.parts || [])
-            .map(p => p.text || "")
-            .join("")
-            .trim();
-
-          const cleaned = rawText.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/, "").trim();
-          const est = JSON.parse(cleaned);
-          return { est, model };
+          const rawText = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+          if (!rawText) throw new Error('Empty response from Gemini');
+          const cleaned = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/, '').trim();
+          return { parsed: JSON.parse(cleaned), model };
         } catch (err) {
           lastErr = err;
-          if (!isRetryableGeminiError(0, err?.message)) {
-            throw err;
-          }
+          if (!isRetryableGeminiError(0, err?.message)) throw err;
         }
       }
-      throw lastErr || new Error("All Gemini models are currently busy. Please try again in a moment.");
+      throw lastErr || new Error('All Gemini models are currently busy. Try again in a moment.');
     }
 
-    function fillEntryFormFromEstimate(est) {
-      document.getElementById("foodName").value = est.name || "Meal";
-      document.getElementById("foodKcal").value = Math.round(Number(est.kcal) || 0);
-      document.getElementById("foodP").value = Number((Number(est.p) || 0).toFixed(1));
-      document.getElementById("foodC").value = Number((Number(est.c) || 0).toFixed(1));
-      document.getElementById("foodF").value = Number((Number(est.f) || 0).toFixed(1));
-      document.getElementById("foodMult").value = 1;
-    }
-
-    // --- Smart Text Food Lookup ---
-    async function runTextFoodLookup(autoLog) {
-      const query = document.getElementById("aiFoodQuery").value.trim();
-      if (!query) {
-        setBox("aiTextError", "Type a food or meal description first.");
-        return;
-      }
-      const apiKey = getGeminiApiKeyOrRedirect();
-      if (!apiKey) return;
-
-      const findBtn = document.getElementById("aiFindBtn");
-      const logBtn = document.getElementById("aiFindLogBtn");
-      findBtn.disabled = true;
-      logBtn.disabled = true;
-      const activeBtn = autoLog ? logBtn : findBtn;
-      const origText = activeBtn.textContent;
-      activeBtn.textContent = "Looking up...";
-      setBox("aiTextError", "");
-      setBox("aiTextResultNote", "");
-
-      const promptText = [
-        `Estimate the nutrition facts for this food/meal: "${query}".`,
-        "Return ONLY valid JSON with these exact keys:",
-        '{"name":"Short meal name","kcal":0,"p":0,"c":0,"f":0,"notes":"Brief 1-sentence breakdown of items and estimated portions"}',
-        "Use realistic integer/one-decimal numbers for kcal, p (protein g), c (carbs g), and f (fat g)."
-      ].join("\n");
-
-      try {
-        const { est, model } = await callGeminiNutrition([{ text: promptText }], apiKey);
-        const entry = {
-          id: String(Date.now() + Math.random()),
-          name: est.name || query,
-          kcal: Math.round(Number(est.kcal) || 0),
-          p: Number((Number(est.p) || 0).toFixed(1)),
-          c: Number((Number(est.c) || 0).toFixed(1)),
-          f: Number((Number(est.f) || 0).toFixed(1)),
-          mult: 1
-        };
-
-        if (autoLog) {
-          if (!state.logs[activeDateKey]) state.logs[activeDateKey] = [];
-          state.logs[activeDateKey].push(entry);
-          saveState();
-          renderAll();
-          document.getElementById("aiFoodQuery").value = "";
-          setBox("aiTextResultNote", `Logged: ${entry.name} (${entry.kcal} kcal · P ${entry.p}g · C ${entry.c}g · F ${entry.f}g). ${est.notes || ""}`);
-          showToast(`Logged ${entry.name}!`);
-        } else {
-          fillEntryFormFromEstimate(est);
-          setBox("aiTextResultNote", `Found: ${entry.name} (${entry.kcal} kcal · P ${entry.p}g · C ${entry.c}g · F ${entry.f}g). ${est.notes || ""} Review below and tap "+ Log Food".`);
-          showToast(`Macros filled via ${model}`);
-          document.getElementById("entryForm").scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-      } catch (err) {
-        setBox("aiTextError", `Could not look up food: ${err.message || err}`);
-      } finally {
-        findBtn.disabled = false;
-        logBtn.disabled = false;
-        activeBtn.textContent = origText;
-      }
-    }
-
-    document.getElementById("aiFindBtn").addEventListener("click", () => runTextFoodLookup(false));
-    document.getElementById("aiFindLogBtn").addEventListener("click", () => runTextFoodLookup(true));
-    document.getElementById("aiFoodQuery").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        runTextFoodLookup(false);
-      }
-    });
-
-    // --- Photo Snap ---
-    function clearSnapPhoto() {
-      pendingSnapBase64 = null;
-      document.getElementById("snapPreviewWrap").classList.remove("visible");
-      document.getElementById("snapPreviewImg").removeAttribute("src");
-      document.getElementById("snapNoteInput").value = "";
-      document.getElementById("cameraInput").value = "";
-      document.getElementById("libraryInput").value = "";
-      setBox("snapError", "");
-      setBox("snapResultNote", "");
-    }
-
-    function compressImageToJpeg(file, maxDim = 1024, quality = 0.85) {
+    function compressPhotoFile(file, maxDim = 1024, quality = 0.85) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.onerror = () => reject(new Error('Could not read image file.'));
         reader.onload = () => {
           const img = new Image();
-          img.onerror = () => reject(new Error("Could not decode image."));
+          img.onerror = () => reject(new Error('Could not decode image.'));
           img.onload = () => {
             let { width, height } = img;
             if (width > maxDim || height > maxDim) {
@@ -1545,13 +1591,12 @@
               width = Math.round(width * scale);
               height = Math.round(height * scale);
             }
-            const canvas = document.createElement("canvas");
+            const canvas = document.createElement('canvas');
             canvas.width = width;
             canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL("image/jpeg", quality);
-            resolve({ dataUrl, base64: dataUrl.split(",")[1], mimeType: "image/jpeg" });
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({ dataUrl, base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
           };
           img.src = reader.result;
         };
@@ -1559,74 +1604,727 @@
       });
     }
 
-    async function handleSelectedPhoto(file) {
-      if (!file) return;
-      setBox("snapError", "");
-      setBox("snapResultNote", "");
+    async function analyzePhotoWithGemini() {
+      const errEl = document.getElementById('photo-error');
+      errEl.classList.add('hidden');
+      if (!uploadedImageBase64) {
+        errEl.textContent = 'Upload or snap a food photo first, or tap one of the sample meals below.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const apiKey = getGeminiKeyOrGoToStats();
+      if (!apiKey) return;
+
+      const btn = document.getElementById('analyze-btn');
+      btn.disabled = true;
+      btn.textContent = 'Analyzing...';
+
+      const notes = selectedChips.size ? `Context notes: ${[...selectedChips].join(', ')}.` : '';
+      const prompt = `Estimate the food items, gram weights, calories, protein_g, carbs_g, and fat_g in this meal photo. ${notes} Return ONLY JSON matching the schema.`;
+
       try {
-        const { dataUrl, base64, mimeType } = await compressImageToJpeg(file);
-        pendingSnapBase64 = base64;
-        pendingSnapMime = mimeType;
-        document.getElementById("snapPreviewImg").src = dataUrl;
-        document.getElementById("snapPreviewWrap").classList.add("visible");
+        const { parsed, model } = await callGeminiWithSchema([
+          { text: prompt },
+          { inlineData: { mimeType: uploadedImageMime, data: uploadedImageBase64 } }
+        ], apiKey);
+        openReviewCard({ ...parsed, thumb: uploadedImageDataUrl, source: 'Photo' });
+        showToast(`Analyzed via ${model}!`);
       } catch (err) {
-        setBox("snapError", err.message || "Could not load photo.");
+        errEl.textContent = `Could not analyze photo: ${err.message || err}`;
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Analyze Photo with AI';
       }
     }
 
-    document.getElementById("takePhotoBtn").addEventListener("click", () => {
-      document.getElementById("cameraInput").click();
-    });
+    async function estimateFromTextWithGemini() {
+      const errEl = document.getElementById('manual-ai-error');
+      errEl.classList.add('hidden');
+      const query = document.getElementById('manual-ai-text').value.trim();
+      if (!query) {
+        errEl.textContent = 'Type what you ate first.';
+        errEl.classList.remove('hidden');
+        return;
+      }
 
-    document.getElementById("choosePhotoBtn").addEventListener("click", () => {
-      document.getElementById("libraryInput").click();
-    });
-
-    document.getElementById("cameraInput").addEventListener("change", (e) => handleSelectedPhoto(e.target.files[0]));
-    document.getElementById("libraryInput").addEventListener("change", (e) => handleSelectedPhoto(e.target.files[0]));
-    document.getElementById("clearPhotoBtn").addEventListener("click", clearSnapPhoto);
-
-    document.getElementById("analyzePhotoBtn").addEventListener("click", async () => {
-      if (!pendingSnapBase64) return;
-      const apiKey = getGeminiApiKeyOrRedirect();
+      const apiKey = getGeminiKeyOrGoToStats();
       if (!apiKey) return;
 
-      const btn = document.getElementById("analyzePhotoBtn");
-      const origText = btn.textContent;
+      const btn = document.getElementById('manual-ai-btn');
       btn.disabled = true;
-      btn.textContent = "Analyzing...";
-      setBox("snapError", "");
-      setBox("snapResultNote", "");
-
-      const extraNote = document.getElementById("snapNoteInput").value.trim();
-      const promptText = [
-        "Estimate the nutrition facts for the meal in this photo.",
-        extraNote ? `User context: ${extraNote}` : "",
-        "Return ONLY valid JSON with these exact keys:",
-        '{"name":"Short meal name","kcal":0,"p":0,"c":0,"f":0,"notes":"Brief 1-sentence breakdown of items and estimated portions"}',
-        "Use realistic integer/one-decimal numbers for kcal, p (protein g), c (carbs g), and f (fat g)."
-      ].filter(Boolean).join("\n");
+      btn.textContent = '...';
 
       try {
-        const { est, model } = await callGeminiNutrition([
-          { text: promptText },
-          { inline_data: { mime_type: pendingSnapMime, data: pendingSnapBase64 } }
+        const { parsed, model } = await callGeminiWithSchema([
+          { text: `Estimate realistic macros for: "${query}". Return ONLY JSON matching the schema.` }
         ], apiKey);
-
-        fillEntryFormFromEstimate(est);
-        setBox("snapResultNote", `Estimated via ${model}: ${est.name || "Meal"} (${Math.round(Number(est.kcal) || 0)} kcal). ${est.notes || ""} Review below and tap "+ Log Food".`);
-        showToast("Macros filled! Review & tap + Log Food");
-        document.getElementById("entryForm").scrollIntoView({ behavior: "smooth", block: "center" });
+        const totals = computeTotalsFromItems(parsed.items);
+        document.getElementById('manual-name').value = parsed.meal_title || query;
+        document.getElementById('manual-cal').value = Number(totals.calories.toFixed(1));
+        document.getElementById('manual-pro').value = Number(totals.protein_g.toFixed(1));
+        document.getElementById('manual-carb').value = Number(totals.carbs_g.toFixed(1));
+        document.getElementById('manual-fat').value = Number(totals.fat_g.toFixed(1));
+        showToast(`Filled via ${model}!`);
       } catch (err) {
-        setBox("snapError", `Could not analyze photo: ${err.message || err}`);
+        errEl.textContent = `Could not estimate: ${err.message || err}`;
+        errEl.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.textContent = origText;
+        btn.textContent = 'Estimate';
       }
-    });
+    }
 
-    loadGeminiSettingsUI();
-    renderAll();
+    // =========================================================
+    // RENDER: CALENDAR
+    // =========================================================
+    function renderCalendar() {
+      const grid = document.getElementById('calendar-grid');
+      const titleEl = document.getElementById('cal-month-title');
+      const todayKey = getTodayKey();
+
+      document.getElementById('cal-mode-month').className = calViewMode === 'month'
+        ? 'py-1.5 rounded-lg bg-zinc-800 text-white transition text-center'
+        : 'py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 transition text-center';
+      document.getElementById('cal-mode-week').className = calViewMode === 'week'
+        ? 'py-1.5 rounded-lg bg-zinc-800 text-white transition text-center'
+        : 'py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 transition text-center';
+
+      const cells = [];
+      if (calViewMode === 'month') {
+        const yr = calCursorDate.getFullYear();
+        const mo = calCursorDate.getMonth();
+        titleEl.textContent = calCursorDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+        const firstDay = new Date(yr, mo, 1).getDay();
+        const daysInMo = new Date(yr, mo + 1, 0).getDate();
+        for (let i = 0; i < firstDay; i++) cells.push(null);
+        for (let d = 1; d <= daysInMo; d++) cells.push(new Date(yr, mo, d));
+      } else {
+        const start = new Date(calCursorDate);
+        start.setDate(start.getDate() - start.getDay());
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        titleEl.textContent = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(start);
+          d.setDate(start.getDate() + i);
+          cells.push(d);
+        }
+      }
+
+      grid.innerHTML = cells.map(d => {
+        if (!d) return `<div class="h-14"></div>`;
+        const key = toDateKey(d);
+        const status = getDayStatus(key);
+        const t = getDayTotals(key);
+        const rec = daysData[key];
+        const isSel = key === selectedDateKey;
+        const isToday = key === todayKey;
+
+        let dot = '';
+        if (status === 'green') dot = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span>`;
+        else if (status === 'amber') dot = `<span class="w-2 h-2 rounded-full bg-amber-500"></span>`;
+        else if (status === 'missed') dot = `<span class="w-2 h-2 rounded-full border border-rose-500 bg-rose-950/60"></span>`;
+
+        const cls = isSel
+          ? 'border-emerald-500 bg-emerald-950/30 ring-1 ring-emerald-500/40'
+          : isToday ? 'border-indigo-500/70 bg-zinc-950' : 'border-zinc-800/80 bg-zinc-950/50 hover:bg-zinc-800/60';
+
+        return `
+          <button type="button" data-key="${key}" class="cal-day-btn h-14 rounded-2xl border ${cls} flex flex-col items-center justify-center gap-0.5 transition">
+            <span class="text-xs font-bold ${isToday ? 'text-indigo-300' : 'text-zinc-200'} leading-none">${d.getDate()}</span>
+            <div class="flex items-center gap-1 mt-0.5">
+              ${dot}
+              ${rec?.workout ? `<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>` : ''}
+            </div>
+            ${t.count > 0 ? `<span class="text-[9px] text-zinc-400 leading-none">${(t.calories / 1000).toFixed(1)}k</span>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.cal-day-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedDateKey = btn.dataset.key;
+          renderCalendar();
+          renderDashboard();
+          renderLog();
+        });
+      });
+
+      renderCalendarDetail();
+    }
+
+    function renderCalendarDetail() {
+      const rec = getDayRecord(selectedDateKey);
+      const t = getDayTotals(selectedDateKey);
+      const status = getDayStatus(selectedDateKey);
+
+      document.getElementById('cal-detail-date').textContent = formatDisplayDate(selectedDateKey);
+      const statusEl = document.getElementById('cal-detail-status');
+      if (status === 'green') { statusEl.textContent = 'On Target'; statusEl.className = 'text-xs font-semibold text-emerald-400 mt-0.5'; }
+      else if (status === 'amber') { statusEl.textContent = 'Logged (Off Target)'; statusEl.className = 'text-xs font-semibold text-amber-400 mt-0.5'; }
+      else if (status === 'missed') { statusEl.textContent = 'Missed Past Day'; statusEl.className = 'text-xs font-semibold text-rose-400 mt-0.5'; }
+      else { statusEl.textContent = 'Not logged yet'; statusEl.className = 'text-xs font-semibold text-zinc-400 mt-0.5'; }
+
+      document.getElementById('cal-detail-cal').textContent = t.calories.toLocaleString();
+      document.getElementById('cal-detail-pro').textContent = `${t.protein_g}g`;
+      document.getElementById('cal-detail-carb').textContent = `${t.carbs_g}g`;
+      document.getElementById('cal-detail-fat').textContent = `${t.fat_g}g`;
+      document.getElementById('cal-detail-workout').textContent = rec.workout || 'None';
+      document.getElementById('cal-detail-weight').textContent = rec.weight ? `${rec.weight} lb` : '—';
+      document.getElementById('cal-detail-steps-water').textContent = `${rec.steps ? rec.steps.toLocaleString() : '—'} / ${rec.water || 0}oz`;
+
+      const mealsEl = document.getElementById('cal-detail-meals');
+      mealsEl.innerHTML = rec.meals.length
+        ? rec.meals.map(m => {
+            const mt = m.totals || computeTotalsFromItems(m.items);
+            return `<div class="flex items-center justify-between bg-zinc-950/60 border border-zinc-800 rounded-xl px-3 py-2">
+              <span class="font-semibold text-zinc-200 truncate pr-2">${escapeHtml(m.meal_title)}</span>
+              <span class="text-zinc-400 shrink-0"><b class="text-white">${mt.calories}</b> kcal · <b class="text-emerald-400">${mt.protein_g}g P</b></span>
+            </div>`;
+          }).join('')
+        : `<div class="text-zinc-500 italic py-1">No meals logged.</div>`;
+    }
+
+    // =========================================================
+    // RENDER: STATS & CHARTS
+    // =========================================================
+    function renderStats() {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      let currentStreak = 0;
+      for (let i = 0; i < 90; i++) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        if (getDayTotals(toDateKey(d)).count > 0) currentStreak++;
+        else if (i === 0) continue;
+        else break;
+      }
+
+      let bestStreak = 0, run = 0;
+      const keys = Object.keys(daysData).sort();
+      if (keys.length) {
+        for (let d = parseDateKey(keys[0]); d <= today; d.setDate(d.getDate() + 1)) {
+          if (getDayTotals(toDateKey(d)).count > 0) { run++; bestStreak = Math.max(bestStreak, run); }
+          else run = 0;
+        }
+      }
+
+      let missedWeek = 0, missed30 = 0;
+      for (let i = 1; i <= 30; i++) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        if (getDayTotals(toDateKey(d)).count === 0) {
+          if (i <= 7) missedWeek++;
+          missed30++;
+        }
+      }
+
+      document.getElementById('stat-current-streak').textContent = currentStreak;
+      document.getElementById('stat-best-streak').textContent = bestStreak;
+      document.getElementById('stat-missed-week').textContent = missedWeek;
+      document.getElementById('stat-missed-30').textContent = missed30;
+
+      let sumCal = 0, sumP = 0, sumC = 0, sumF = 0, logged = 0, adherent = 0;
+      for (let i = 0; i < statsRangeDays; i++) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const k = toDateKey(d);
+        const t = getDayTotals(k);
+        if (t.count > 0) {
+          logged++;
+          sumCal += t.calories; sumP += t.protein_g; sumC += t.carbs_g; sumF += t.fat_g;
+          if (getDayStatus(k) === 'green') adherent++;
+        }
+      }
+
+      const avgCal = logged ? Math.round(sumCal / logged) : 0;
+      document.getElementById('stats-range-subtitle').textContent = `Based on ${logged} logged day${logged === 1 ? '' : 's'} (last ${statsRangeDays}d)`;
+      document.getElementById('stat-avg-cal').textContent = `${avgCal.toLocaleString()} kcal`;
+      const delta = avgCal - targets.calories;
+      const dEl = document.getElementById('stat-avg-delta');
+      dEl.textContent = logged ? (delta <= 0 ? `${Math.abs(delta)} kcal deficit` : `+${delta} kcal surplus`) : 'No data';
+      dEl.className = `text-[11px] font-semibold mt-0.5 ${!logged ? 'text-zinc-500' : delta <= 0 ? 'text-emerald-400' : 'text-amber-400'}`;
+
+      document.getElementById('stat-adherence-pct').textContent = `${logged ? Math.round((adherent / logged) * 100) : 0}%`;
+      document.getElementById('stat-avg-pro').textContent = `${logged ? Math.round(sumP / logged) : 0}g`;
+      document.getElementById('stat-avg-carb').textContent = `${logged ? Math.round(sumC / logged) : 0}g`;
+      document.getElementById('stat-avg-fat').textContent = `${logged ? Math.round(sumF / logged) : 0}g`;
+
+      let wWeek = 0, sSum = 0, sDays = 0, hSum = 0, hDays = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const rec = daysData[toDateKey(d)];
+        if (rec) {
+          if (rec.workout) wWeek++;
+          if (rec.steps) { sSum += Number(rec.steps); sDays++; }
+          if (rec.water) { hSum += Number(rec.water); hDays++; }
+        }
+      }
+      document.getElementById('stat-workouts-week').textContent = `${wWeek}/4`;
+      document.getElementById('stat-avg-steps').textContent = sDays ? Math.round(sSum / sDays).toLocaleString() : '0';
+      document.getElementById('stat-avg-water').textContent = hDays ? Math.round(hSum / hDays) : '0';
+
+      document.getElementById('chart-target-label').textContent = targets.calories.toLocaleString();
+      renderCalorieChart();
+      renderWeightChart();
+    }
+
+    function renderCalorieChart() {
+      const wrap = document.getElementById('calorie-chart-wrap');
+      const today = new Date();
+      const bars = [];
+      let maxVal = targets.calories * 1.25;
+      for (let i = 9; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const k = toDateKey(d);
+        const t = getDayTotals(k);
+        if (t.calories > maxVal) maxVal = t.calories * 1.1;
+        bars.push({ day: d.getDate(), cal: t.calories, status: getDayStatus(k) });
+      }
+      const lineBottomPct = Math.round((targets.calories / maxVal) * 76);
+
+      wrap.innerHTML = `
+        <div class="relative w-full h-full flex items-end justify-between gap-1.5 pt-3 pb-6">
+          <div class="absolute left-0 right-0 border-t border-dashed border-emerald-400/70 pointer-events-none" style="bottom: calc(24px + ${lineBottomPct}%)"></div>
+          ${bars.map(b => {
+            const hPct = b.cal > 0 ? Math.max(5, Math.round((b.cal / maxVal) * 76)) : 2;
+            const color = b.status === 'green' ? 'bg-emerald-500' : b.status === 'amber' ? 'bg-amber-500' : 'bg-zinc-800';
+            return `<div class="flex-1 h-full flex flex-col items-center justify-end gap-1" title="${b.cal} kcal">
+              <div class="w-full max-w-[26px] rounded-t-lg ${color}" style="height: ${hPct}%"></div>
+              <span class="text-[9px] font-semibold text-zinc-500 leading-none">${b.day}</span>
+            </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    function renderWeightChart() {
+      const wrap = document.getElementById('weight-chart-wrap');
+      const badge = document.getElementById('weight-latest-badge');
+      const pts = Object.keys(daysData).sort()
+        .filter(k => daysData[k]?.weight != null && daysData[k]?.weight !== '')
+        .map(k => ({ key: k, weight: Number(daysData[k].weight) }));
+
+      if (!pts.length) {
+        badge.textContent = '— lbs';
+        wrap.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-zinc-500">Log a weight in Today / Log to see your trend.</div>`;
+        return;
+      }
+
+      const recent = pts.slice(-14);
+      const first = recent[0], latest = recent[recent.length - 1];
+      const diff = (latest.weight - first.weight).toFixed(1);
+      badge.textContent = `${latest.weight.toFixed(1)} lbs (${diff > 0 ? '+' : ''}${diff})`;
+
+      const minW = Math.min(...recent.map(p => p.weight)) - 0.8;
+      const maxW = Math.max(...recent.map(p => p.weight)) + 0.8;
+      const span = Math.max(1, maxW - minW);
+      const w = 320, h = 120, px = 14, py = 14;
+      const coords = recent.map((p, i) => ({
+        x: recent.length === 1 ? w / 2 : px + (i / (recent.length - 1)) * (w - px * 2),
+        y: h - py - ((p.weight - minW) / span) * (h - py * 2)
+      }));
+
+      wrap.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-32">
+          <polyline fill="none" stroke="#818cf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')}" />
+          ${coords.map(c => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="#09090b" stroke="#818cf8" stroke-width="2" />`).join('')}
+        </svg>
+        <div class="flex justify-between text-[10px] font-semibold text-zinc-500 px-1">
+          <span>${parseDateKey(first.key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} (${first.weight} lb)</span>
+          <span>${parseDateKey(latest.key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} (${latest.weight} lb)</span>
+        </div>`;
+    }
+
+    // =========================================================
+    // INIT & EVENT LISTENERS
+    // =========================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      renderDashboard();
+      renderFavorites();
+      renderLog();
+      loadGeminiSettingsUI();
+
+      document.getElementById('toggle-key-vis-btn').addEventListener('click', () => {
+        const inp = document.getElementById('gemini-api-key-input');
+        const btn = document.getElementById('toggle-key-vis-btn');
+        const hidden = inp.type === 'password';
+        inp.type = hidden ? 'text' : 'password';
+        btn.textContent = hidden ? 'Hide' : 'Show';
+      });
+
+      document.getElementById('gemini-settings-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const key = document.getElementById('gemini-api-key-input').value.trim();
+        const model = document.getElementById('gemini-model-select').value;
+        if (key) localStorage.setItem(GEMINI_KEY_STORAGE, key);
+        else localStorage.removeItem(GEMINI_KEY_STORAGE);
+        localStorage.setItem(GEMINI_MODEL_STORAGE, model);
+        loadGeminiSettingsUI();
+        showToast(key ? 'Gemini AI settings saved!' : 'API key removed');
+      });
+
+      document.getElementById('reload-app-btn').addEventListener('click', () => {
+        window.location.href = window.location.pathname + '?v=' + Date.now();
+      });
+
+      document.getElementById('manual-ai-text').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          estimateFromTextWithGemini();
+        }
+      });
+
+      // Top-level navigation
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentView = btn.dataset.view;
+          document.querySelectorAll('.nav-tab-btn').forEach(b => {
+            b.className = b.dataset.view === currentView
+              ? 'nav-tab-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-bold transition text-emerald-400 bg-zinc-900/90 border border-zinc-800/80'
+              : 'nav-tab-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-bold transition text-zinc-400 hover:text-zinc-200 border border-transparent';
+          });
+          document.getElementById('view-today').classList.toggle('hidden', currentView !== 'today');
+          document.getElementById('view-calendar').classList.toggle('hidden', currentView !== 'calendar');
+          document.getElementById('view-stats').classList.toggle('hidden', currentView !== 'stats');
+          if (currentView === 'calendar') renderCalendar();
+          if (currentView === 'stats') renderStats();
+          if (currentView === 'today') { renderDashboard(); renderLog(); }
+        });
+      });
+
+      // Back to Today
+      document.getElementById('jump-today-btn').addEventListener('click', () => {
+        selectedDateKey = getTodayKey();
+        renderDashboard();
+        renderLog();
+      });
+
+      // Photo vs Manual tabs
+      const tabPhoto = document.getElementById('tab-photo-btn');
+      const tabManual = document.getElementById('tab-manual-btn');
+      tabPhoto.addEventListener('click', () => {
+        tabPhoto.className = 'flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition bg-zinc-800 text-white shadow-sm';
+        tabManual.className = 'flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition text-zinc-400 hover:text-zinc-200';
+        document.getElementById('panel-photo').classList.remove('hidden');
+        document.getElementById('panel-manual').classList.add('hidden');
+      });
+      tabManual.addEventListener('click', () => {
+        tabManual.className = 'flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition bg-zinc-800 text-white shadow-sm';
+        tabPhoto.className = 'flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition text-zinc-400 hover:text-zinc-200';
+        document.getElementById('panel-manual').classList.remove('hidden');
+        document.getElementById('panel-photo').classList.add('hidden');
+      });
+
+      // Photo upload (camera + library, with client-side compression)
+      async function handleIncomingPhoto(file) {
+        if (!file) return;
+        const errEl = document.getElementById('photo-error');
+        errEl.classList.add('hidden');
+        try {
+          const { dataUrl, base64, mimeType } = await compressPhotoFile(file);
+          uploadedImageDataUrl = dataUrl;
+          uploadedImageBase64 = base64;
+          uploadedImageMime = mimeType;
+          document.getElementById('upload-preview-img').src = uploadedImageDataUrl;
+          document.getElementById('upload-placeholder').classList.add('hidden');
+          document.getElementById('upload-preview-wrap').classList.remove('hidden');
+        } catch (err) {
+          errEl.textContent = err.message || 'Could not load photo.';
+          errEl.classList.remove('hidden');
+        }
+      }
+      document.getElementById('food-photo-input').addEventListener('change', (e) => handleIncomingPhoto(e.target.files?.[0]));
+      document.getElementById('food-library-input').addEventListener('change', (e) => handleIncomingPhoto(e.target.files?.[0]));
+      document.getElementById('choose-library-btn').addEventListener('click', () => document.getElementById('food-library-input').click());
+
+      document.getElementById('clear-photo-btn').addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        uploadedImageDataUrl = null; uploadedImageBase64 = null;
+        document.getElementById('food-photo-input').value = '';
+        document.getElementById('food-library-input').value = '';
+        document.getElementById('upload-preview-wrap').classList.add('hidden');
+        document.getElementById('upload-placeholder').classList.remove('hidden');
+      });
+
+      document.querySelectorAll('.chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.chip;
+          if (selectedChips.has(val)) {
+            selectedChips.delete(val);
+            btn.className = 'chip-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-700 bg-zinc-950/60 text-zinc-300 transition';
+          } else {
+            selectedChips.add(val);
+            btn.className = 'chip-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-emerald-500 bg-emerald-950 text-emerald-300 transition';
+          }
+        });
+      });
+
+      document.getElementById('analyze-btn').addEventListener('click', analyzePhotoWithGemini);
+      document.getElementById('manual-ai-btn').addEventListener('click', estimateFromTextWithGemini);
+
+      document.querySelectorAll('.sample-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openReviewCard({ ...SAMPLE_MEALS[btn.dataset.sample], thumb: uploadedImageDataUrl, source: 'Photo' });
+        });
+      });
+
+      // Review card actions
+      document.querySelectorAll('.mult-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!activeReview) return;
+          activeMultiplier = Number(btn.dataset.mult);
+          activeReview.items = activeReview.baseItems.map(i => ({
+            ...i,
+            grams: Math.round((i.grams || 0) * activeMultiplier),
+            calories: Math.round((i.calories || 0) * activeMultiplier),
+            protein_g: Math.round((i.protein_g || 0) * activeMultiplier),
+            carbs_g: Math.round((i.carbs_g || 0) * activeMultiplier),
+            fat_g: Math.round((i.fat_g || 0) * activeMultiplier),
+          }));
+          updateMultButtons();
+          renderReviewItems();
+        });
+      });
+
+      document.getElementById('close-review-btn').addEventListener('click', () => {
+        document.getElementById('review-card').classList.add('hidden');
+        activeReview = null;
+      });
+
+      document.getElementById('log-meal-btn').addEventListener('click', () => {
+        if (!activeReview) return;
+        const rec = getDayRecord(selectedDateKey);
+        rec.meals.unshift({
+          id: 'meal_' + Date.now(),
+          time: formatTimeNow(),
+          source: activeReview.source,
+          meal_type: '',
+          thumb: activeReview.thumb,
+          meal_title: document.getElementById('review-title').value.trim() || 'Logged Meal',
+          items: activeReview.items.map(i => ({ ...i })),
+          totals: computeTotalsFromItems(activeReview.items),
+        });
+        saveDays();
+        document.getElementById('review-card').classList.add('hidden');
+        activeReview = null;
+        renderDashboard();
+        renderLog();
+        showToast('Meal logged!');
+      });
+
+      // Direct manual form
+      document.getElementById('manual-log-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('manual-name').value.trim() || 'Manual Entry';
+        const meal_type = document.getElementById('manual-type').value;
+        const calories = Math.max(0, Number((Number(document.getElementById('manual-cal').value) || 0).toFixed(1)));
+        const protein_g = Math.max(0, Number((Number(document.getElementById('manual-pro').value) || 0).toFixed(1)));
+        const carbs_g = Math.max(0, Number((Number(document.getElementById('manual-carb').value) || 0).toFixed(1)));
+        const fat_g = Math.max(0, Number((Number(document.getElementById('manual-fat').value) || 0).toFixed(1)));
+
+        const rec = getDayRecord(selectedDateKey);
+        rec.meals.unshift({
+          id: 'meal_' + Date.now(),
+          time: formatTimeNow(),
+          source: 'Manual',
+          meal_type,
+          thumb: null,
+          meal_title: name,
+          items: [{ name, grams: 0, calories, protein_g, carbs_g, fat_g }],
+          totals: { calories, protein_g, carbs_g, fat_g }
+        });
+        saveDays();
+        e.target.reset();
+        document.getElementById('manual-ai-text').value = '';
+        renderDashboard();
+        renderLog();
+        showToast(`Logged ${name}`);
+      });
+
+      // Daily habits
+      document.querySelectorAll('.workout-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rec = getDayRecord(selectedDateKey);
+          rec.workout = rec.workout === btn.dataset.workout ? '' : btn.dataset.workout;
+          saveDays();
+          renderDashboard();
+          showToast(rec.workout ? `Workout: ${rec.workout}` : 'Workout cleared');
+        });
+      });
+
+      document.getElementById('today-weight-input').addEventListener('change', (e) => {
+        getDayRecord(selectedDateKey).weight = e.target.value === '' ? null : Number(e.target.value);
+        saveDays();
+        showToast('Weight saved');
+      });
+
+      document.getElementById('today-steps-input').addEventListener('change', (e) => {
+        getDayRecord(selectedDateKey).steps = e.target.value === '' ? null : Number(e.target.value);
+        saveDays();
+        showToast('Steps saved');
+      });
+
+      document.getElementById('water-plus-btn').addEventListener('click', () => {
+        const rec = getDayRecord(selectedDateKey);
+        rec.water = (rec.water || 0) + 8;
+        saveDays();
+        renderDashboard();
+      });
+
+      document.getElementById('water-minus-btn').addEventListener('click', () => {
+        const rec = getDayRecord(selectedDateKey);
+        rec.water = Math.max(0, (rec.water || 0) - 8);
+        saveDays();
+        renderDashboard();
+      });
+
+      // Calendar controls
+      document.getElementById('cal-mode-month').addEventListener('click', () => { calViewMode = 'month'; renderCalendar(); });
+      document.getElementById('cal-mode-week').addEventListener('click', () => { calViewMode = 'week'; renderCalendar(); });
+      document.getElementById('cal-prev-btn').addEventListener('click', () => {
+        if (calViewMode === 'month') calCursorDate.setMonth(calCursorDate.getMonth() - 1);
+        else calCursorDate.setDate(calCursorDate.getDate() - 7);
+        renderCalendar();
+      });
+      document.getElementById('cal-next-btn').addEventListener('click', () => {
+        if (calViewMode === 'month') calCursorDate.setMonth(calCursorDate.getMonth() + 1);
+        else calCursorDate.setDate(calCursorDate.getDate() + 7);
+        renderCalendar();
+      });
+      document.getElementById('cal-log-date-btn').addEventListener('click', () => {
+        document.querySelector('.nav-tab-btn[data-view="today"]').click();
+      });
+
+      // Stats range buttons
+      document.querySelectorAll('.stats-range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          statsRangeDays = Number(btn.dataset.range);
+          document.querySelectorAll('.stats-range-btn').forEach(b => {
+            b.className = Number(b.dataset.range) === statsRangeDays
+              ? 'stats-range-btn px-2.5 py-1 rounded-lg bg-zinc-800 text-white transition'
+              : 'stats-range-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+          });
+          renderStats();
+        });
+      });
+
+      // Backup & Restore handlers
+      document.getElementById('export-json-btn').addEventListener('click', exportBackupJson);
+
+      const toggleModal = (id, show) => {
+        const m = document.getElementById(id);
+        m.classList.toggle('hidden', !show);
+        m.classList.toggle('flex', show);
+      };
+
+      document.getElementById('import-json-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const payload = validateAndParseBackup(String(ev.target?.result || ''), file.name);
+            pendingImportPayload = payload;
+            document.getElementById('import-file-name').textContent = payload.fileName;
+            document.getElementById('import-days-count').textContent = payload.daysCount;
+            document.getElementById('import-meals-count').textContent = payload.mealCount;
+            document.getElementById('import-targets-summary').textContent = payload.targets
+              ? `${payload.targets.calories} kcal / ${payload.targets.protein}g P`
+              : 'Keep current';
+            toggleModal('import-modal', true);
+          } catch (err) {
+            setBackupStatus(err.message || 'Invalid JSON backup.', 'error');
+            showToast('Invalid backup file', '!');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('close-import-modal').addEventListener('click', () => {
+        pendingImportPayload = null;
+        toggleModal('import-modal', false);
+      });
+      document.getElementById('confirm-merge-btn').addEventListener('click', () => applyImport('merge'));
+      document.getElementById('confirm-replace-btn').addEventListener('click', () => applyImport('replace'));
+
+      // Modals: Reset Day, Clear All, Targets
+      document.getElementById('clear-log-btn').addEventListener('click', () => toggleModal('reset-modal', true));
+      document.getElementById('cancel-reset-btn').addEventListener('click', () => toggleModal('reset-modal', false));
+      document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+        getDayRecord(selectedDateKey).meals = [];
+        saveDays();
+        renderDashboard();
+        renderLog();
+        toggleModal('reset-modal', false);
+        showToast('Day reset', '🗑️');
+      });
+
+      document.getElementById('open-fresh-modal-btn').addEventListener('click', () => toggleModal('fresh-modal', true));
+      document.getElementById('cancel-fresh-btn').addEventListener('click', () => toggleModal('fresh-modal', false));
+      document.getElementById('confirm-fresh-btn').addEventListener('click', () => {
+        daysData = {};
+        selectedDateKey = getTodayKey();
+        saveDays();
+        renderDashboard();
+        renderLog();
+        renderStats();
+        setBackupStatus('Cleared all local data.', 'info');
+        toggleModal('fresh-modal', false);
+        showToast('All data cleared', '🗑️');
+      });
+
+      document.getElementById('open-targets-btn').addEventListener('click', () => {
+        document.getElementById('input-target-cal').value = targets.calories;
+        document.getElementById('input-target-pro').value = targets.protein;
+        document.getElementById('input-target-carb').value = targets.carbs;
+        document.getElementById('input-target-fat').value = targets.fat;
+        toggleModal('targets-modal', true);
+      });
+      document.getElementById('close-targets-modal').addEventListener('click', () => toggleModal('targets-modal', false));
+      document.getElementById('reset-targets-btn').addEventListener('click', () => {
+        document.getElementById('input-target-cal').value = DEFAULT_TARGETS.calories;
+        document.getElementById('input-target-pro').value = DEFAULT_TARGETS.protein;
+        document.getElementById('input-target-carb').value = DEFAULT_TARGETS.carbs;
+        document.getElementById('input-target-fat').value = DEFAULT_TARGETS.fat;
+      });
+      document.getElementById('save-targets-btn').addEventListener('click', () => {
+        targets = {
+          calories: Math.max(500, Number(document.getElementById('input-target-cal').value) || DEFAULT_TARGETS.calories),
+          protein: Math.max(10, Number(document.getElementById('input-target-pro').value) || DEFAULT_TARGETS.protein),
+          carbs: Math.max(0, Number(document.getElementById('input-target-carb').value) || DEFAULT_TARGETS.carbs),
+          fat: Math.max(0, Number(document.getElementById('input-target-fat').value) || DEFAULT_TARGETS.fat),
+        };
+        safeSaveJSON(STORAGE_KEYS.targets, targets);
+        renderDashboard();
+        toggleModal('targets-modal', false);
+        showToast('Targets saved');
+      });
+    });
   </script>
+
+  <!-- Fixed Bottom Navigation -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-zinc-950/92 backdrop-blur-md border-t border-zinc-800/80 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+    <div class="max-w-lg mx-auto grid grid-cols-3 gap-1.5">
+      <button type="button" data-view="today" class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-bold transition text-emerald-400 bg-zinc-900/90 border border-zinc-800/80">
+        <span class="text-base leading-none">🍽️</span>
+        <span>Today / Log</span>
+      </button>
+      <button type="button" data-view="calendar" class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-bold transition text-zinc-400 hover:text-zinc-200 border border-transparent">
+        <span class="text-base leading-none">📅</span>
+        <span>Calendar</span>
+      </button>
+      <button type="button" data-view="stats" class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-bold transition text-zinc-400 hover:text-zinc-200 border border-transparent">
+        <span class="text-base leading-none">📊</span>
+        <span>Stats</span>
+      </button>
+    </div>
+  </nav>
 </body>
 </html>
