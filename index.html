@@ -607,6 +607,21 @@
       </div>
 
       <div class="card">
+        <h2 class="card-title">
+          Smart Food Lookup
+          <span style="font-size:0.74rem; color:var(--accent); font-weight:600;">Gemini AI</span>
+        </h2>
+        <label for="aiFoodQuery">Describe what you ate</label>
+        <input id="aiFoodQuery" type="text" placeholder="e.g., 2 scrambled eggs and 1 slice sourdough toast" />
+        <div class="btn-row">
+          <button class="btn btn-primary" id="aiFindBtn" type="button">✨ Find Macros</button>
+          <button class="btn btn-secondary" id="aiFindLogBtn" type="button">⚡ Find &amp; Log</button>
+        </div>
+        <div class="snap-result-note" id="aiTextResultNote"></div>
+        <div class="snap-error" id="aiTextError"></div>
+      </div>
+
+      <div class="card">
         <h2 class="card-title">Quick Add & Manual Entry</h2>
         <div class="chips" id="quickAddChips">
           <button class="chip" data-name="Whey Shake" data-k="130" data-p="25" data-c="3" data-f="2">Whey Shake</button>
@@ -760,10 +775,11 @@
           <div class="full">
             <label for="geminiModelSelect">Model</label>
             <select id="geminiModelSelect">
-              <option value="gemini-helium">gemini-helium (Fast & recommended)</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Fast & reliable)</option>
+              <option value="gemini-helium">gemini-helium (Balanced)</option>
               <option value="gemini-4-carbon">gemini-4-carbon (Highest reasoning)</option>
-              <option value="gemini-2.5-flash">gemini-2.5-flash (Legacy fast)</option>
             </select>
+            <div style="font-size:0.72rem; color:var(--muted); margin-top:4px;">If a model has high demand, MacroSnap automatically retries the others.</div>
           </div>
           <div class="full">
             <button type="submit" class="btn btn-primary">Save AI Settings</button>
@@ -782,6 +798,7 @@
           <button class="btn btn-secondary" id="importJsonBtn" type="button">Import JSON</button>
         </div>
         <input type="file" id="importFileInput" accept="application/json,.json" style="display:none;" />
+        <button class="btn btn-secondary" id="reloadAppBtn" type="button" style="margin-top:10px;">↻ Reload Latest Version</button>
         <button class="btn btn-danger" id="clearAllBtn" type="button" style="margin-top:10px;">Clear All Data</button>
       </div>
     </section>
@@ -1302,15 +1319,16 @@
       showToast("All data cleared");
     });
 
-    // --- Gemini AI Photo Snap ---
+    // --- Gemini AI (Photo Snap + Smart Text Food Lookup with Auto-Fallback) ---
     const GEMINI_KEY_STORAGE = "macrosnap_gemini_api_key";
     const GEMINI_MODEL_STORAGE = "macrosnap_gemini_model";
+    const GEMINI_FALLBACK_ORDER = ["gemini-2.5-flash", "gemini-helium", "gemini-4-carbon"];
     let pendingSnapBase64 = null;
     let pendingSnapMime = "image/jpeg";
 
     function loadGeminiSettingsUI() {
       const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
-      const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-helium";
+      const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-2.5-flash";
       document.getElementById("geminiApiKeyInput").value = savedKey;
       const modelSel = document.getElementById("geminiModelSelect");
       if ([...modelSel.options].some(o => o.value === savedModel)) {
@@ -1321,7 +1339,7 @@
         status.textContent = "✓ API key saved on this device";
         status.className = "key-status ok";
       } else {
-        status.textContent = "No API key saved yet — paste one above to enable photo snap.";
+        status.textContent = "No API key saved yet — paste one above to enable AI food lookup & photo snap.";
         status.className = "key-status";
       }
     }
@@ -1345,8 +1363,12 @@
       showToast(key ? "Gemini AI settings saved!" : "API key removed");
     });
 
-    function showSnapError(msg) {
-      const el = document.getElementById("snapError");
+    document.getElementById("reloadAppBtn").addEventListener("click", () => {
+      window.location.href = window.location.pathname + "?v=" + Date.now();
+    });
+
+    function setBox(id, msg) {
+      const el = document.getElementById(id);
       if (!msg) {
         el.textContent = "";
         el.classList.remove("visible");
@@ -1356,17 +1378,148 @@
       }
     }
 
-    function showSnapNote(msg) {
-      const el = document.getElementById("snapResultNote");
-      if (!msg) {
-        el.textContent = "";
-        el.classList.remove("visible");
-      } else {
-        el.textContent = msg;
-        el.classList.add("visible");
+    function getGeminiApiKeyOrRedirect() {
+      const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+      if (!apiKey) {
+        showToast("Add your Gemini API key in Stats");
+        switchView("stats");
+        document.getElementById("geminiApiKeyInput").focus();
+        return null;
+      }
+      return apiKey;
+    }
+
+    function isRetryableGeminiError(status, msg) {
+      const m = String(msg || "").toLowerCase();
+      return status === 429 || status === 500 || status === 503 || status === 504 ||
+        m.includes("high demand") || m.includes("overloaded") ||
+        m.includes("unavailable") || m.includes("rate limit") || m.includes("try again");
+    }
+
+    async function callGeminiNutrition(parts, apiKey) {
+      const preferred = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-2.5-flash";
+      const models = [preferred, ...GEMINI_FALLBACK_ORDER.filter(m => m !== preferred)];
+      let lastErr = null;
+
+      for (const model of models) {
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const resp = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+
+          const data = await resp.json();
+          if (!resp.ok) {
+            const msg = data?.error?.message || `API error (${resp.status})`;
+            lastErr = new Error(msg);
+            if (isRetryableGeminiError(resp.status, msg)) continue;
+            throw lastErr;
+          }
+
+          const rawText = (data?.candidates?.[0]?.content?.parts || [])
+            .map(p => p.text || "")
+            .join("")
+            .trim();
+
+          const cleaned = rawText.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/, "").trim();
+          const est = JSON.parse(cleaned);
+          return { est, model };
+        } catch (err) {
+          lastErr = err;
+          if (!isRetryableGeminiError(0, err?.message)) {
+            throw err;
+          }
+        }
+      }
+      throw lastErr || new Error("All Gemini models are currently busy. Please try again in a moment.");
+    }
+
+    function fillEntryFormFromEstimate(est) {
+      document.getElementById("foodName").value = est.name || "Meal";
+      document.getElementById("foodKcal").value = Math.round(Number(est.kcal) || 0);
+      document.getElementById("foodP").value = Number((Number(est.p) || 0).toFixed(1));
+      document.getElementById("foodC").value = Number((Number(est.c) || 0).toFixed(1));
+      document.getElementById("foodF").value = Number((Number(est.f) || 0).toFixed(1));
+      document.getElementById("foodMult").value = 1;
+    }
+
+    // --- Smart Text Food Lookup ---
+    async function runTextFoodLookup(autoLog) {
+      const query = document.getElementById("aiFoodQuery").value.trim();
+      if (!query) {
+        setBox("aiTextError", "Type a food or meal description first.");
+        return;
+      }
+      const apiKey = getGeminiApiKeyOrRedirect();
+      if (!apiKey) return;
+
+      const findBtn = document.getElementById("aiFindBtn");
+      const logBtn = document.getElementById("aiFindLogBtn");
+      findBtn.disabled = true;
+      logBtn.disabled = true;
+      const activeBtn = autoLog ? logBtn : findBtn;
+      const origText = activeBtn.textContent;
+      activeBtn.textContent = "Looking up...";
+      setBox("aiTextError", "");
+      setBox("aiTextResultNote", "");
+
+      const promptText = [
+        `Estimate the nutrition facts for this food/meal: "${query}".`,
+        "Return ONLY valid JSON with these exact keys:",
+        '{"name":"Short meal name","kcal":0,"p":0,"c":0,"f":0,"notes":"Brief 1-sentence breakdown of items and estimated portions"}',
+        "Use realistic integer/one-decimal numbers for kcal, p (protein g), c (carbs g), and f (fat g)."
+      ].join("\n");
+
+      try {
+        const { est, model } = await callGeminiNutrition([{ text: promptText }], apiKey);
+        const entry = {
+          id: String(Date.now() + Math.random()),
+          name: est.name || query,
+          kcal: Math.round(Number(est.kcal) || 0),
+          p: Number((Number(est.p) || 0).toFixed(1)),
+          c: Number((Number(est.c) || 0).toFixed(1)),
+          f: Number((Number(est.f) || 0).toFixed(1)),
+          mult: 1
+        };
+
+        if (autoLog) {
+          if (!state.logs[activeDateKey]) state.logs[activeDateKey] = [];
+          state.logs[activeDateKey].push(entry);
+          saveState();
+          renderAll();
+          document.getElementById("aiFoodQuery").value = "";
+          setBox("aiTextResultNote", `Logged: ${entry.name} (${entry.kcal} kcal · P ${entry.p}g · C ${entry.c}g · F ${entry.f}g). ${est.notes || ""}`);
+          showToast(`Logged ${entry.name}!`);
+        } else {
+          fillEntryFormFromEstimate(est);
+          setBox("aiTextResultNote", `Found: ${entry.name} (${entry.kcal} kcal · P ${entry.p}g · C ${entry.c}g · F ${entry.f}g). ${est.notes || ""} Review below and tap "+ Log Food".`);
+          showToast(`Macros filled via ${model}`);
+          document.getElementById("entryForm").scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      } catch (err) {
+        setBox("aiTextError", `Could not look up food: ${err.message || err}`);
+      } finally {
+        findBtn.disabled = false;
+        logBtn.disabled = false;
+        activeBtn.textContent = origText;
       }
     }
 
+    document.getElementById("aiFindBtn").addEventListener("click", () => runTextFoodLookup(false));
+    document.getElementById("aiFindLogBtn").addEventListener("click", () => runTextFoodLookup(true));
+    document.getElementById("aiFoodQuery").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runTextFoodLookup(false);
+      }
+    });
+
+    // --- Photo Snap ---
     function clearSnapPhoto() {
       pendingSnapBase64 = null;
       document.getElementById("snapPreviewWrap").classList.remove("visible");
@@ -1374,8 +1527,8 @@
       document.getElementById("snapNoteInput").value = "";
       document.getElementById("cameraInput").value = "";
       document.getElementById("libraryInput").value = "";
-      showSnapError("");
-      showSnapNote("");
+      setBox("snapError", "");
+      setBox("snapResultNote", "");
     }
 
     function compressImageToJpeg(file, maxDim = 1024, quality = 0.85) {
@@ -1408,8 +1561,8 @@
 
     async function handleSelectedPhoto(file) {
       if (!file) return;
-      showSnapError("");
-      showSnapNote("");
+      setBox("snapError", "");
+      setBox("snapResultNote", "");
       try {
         const { dataUrl, base64, mimeType } = await compressImageToJpeg(file);
         pendingSnapBase64 = base64;
@@ -1417,7 +1570,7 @@
         document.getElementById("snapPreviewImg").src = dataUrl;
         document.getElementById("snapPreviewWrap").classList.add("visible");
       } catch (err) {
-        showSnapError(err.message || "Could not load photo.");
+        setBox("snapError", err.message || "Could not load photo.");
       }
     }
 
@@ -1435,22 +1588,15 @@
 
     document.getElementById("analyzePhotoBtn").addEventListener("click", async () => {
       if (!pendingSnapBase64) return;
-      const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
-      const model = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-helium";
-
-      if (!apiKey) {
-        showToast("Add your Gemini API key in Stats");
-        switchView("stats");
-        document.getElementById("geminiApiKeyInput").focus();
-        return;
-      }
+      const apiKey = getGeminiApiKeyOrRedirect();
+      if (!apiKey) return;
 
       const btn = document.getElementById("analyzePhotoBtn");
       const origText = btn.textContent;
       btn.disabled = true;
       btn.textContent = "Analyzing...";
-      showSnapError("");
-      showSnapNote("");
+      setBox("snapError", "");
+      setBox("snapResultNote", "");
 
       const extraNote = document.getElementById("snapNoteInput").value.trim();
       const promptText = [
@@ -1462,46 +1608,17 @@
       ].filter(Boolean).join("\n");
 
       try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const resp = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: promptText },
-                { inline_data: { mime_type: pendingSnapMime, data: pendingSnapBase64 } }
-              ]
-            }],
-            generationConfig: { responseMimeType: "application/json" }
-          })
-        });
+        const { est, model } = await callGeminiNutrition([
+          { text: promptText },
+          { inline_data: { mime_type: pendingSnapMime, data: pendingSnapBase64 } }
+        ], apiKey);
 
-        const data = await resp.json();
-        if (!resp.ok) {
-          throw new Error(data?.error?.message || `API error (${resp.status})`);
-        }
-
-        const rawText = (data?.candidates?.[0]?.content?.parts || [])
-          .map(p => p.text || "")
-          .join("")
-          .trim();
-
-        const cleaned = rawText.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/, "").trim();
-        const est = JSON.parse(cleaned);
-
-        document.getElementById("foodName").value = est.name || "Photo Meal";
-        document.getElementById("foodKcal").value = Math.round(Number(est.kcal) || 0);
-        document.getElementById("foodP").value = Number((Number(est.p) || 0).toFixed(1));
-        document.getElementById("foodC").value = Number((Number(est.c) || 0).toFixed(1));
-        document.getElementById("foodF").value = Number((Number(est.f) || 0).toFixed(1));
-        document.getElementById("foodMult").value = 1;
-
-        showSnapNote(`Estimated: ${est.name || "Meal"} (${Math.round(Number(est.kcal) || 0)} kcal). ${est.notes || ""} Review below and tap "+ Log Food".`);
+        fillEntryFormFromEstimate(est);
+        setBox("snapResultNote", `Estimated via ${model}: ${est.name || "Meal"} (${Math.round(Number(est.kcal) || 0)} kcal). ${est.notes || ""} Review below and tap "+ Log Food".`);
         showToast("Macros filled! Review & tap + Log Food");
         document.getElementById("entryForm").scrollIntoView({ behavior: "smooth", block: "center" });
       } catch (err) {
-        showSnapError(`Could not analyze photo: ${err.message || err}`);
+        setBox("snapError", `Could not analyze photo: ${err.message || err}`);
       } finally {
         btn.disabled = false;
         btn.textContent = origText;
