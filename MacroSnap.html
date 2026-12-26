@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MacroSnap</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MacroSnap" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+      min-height: 100vh;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    header .subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    main {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 14px 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin: 0 0 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Date Bar */
+    .date-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .date-bar button {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .date-bar .date-label {
+      flex: 1;
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.98rem;
+    }
+
+    /* Macro Progress */
+    .kcal-hero {
+      text-align: center;
+      padding: 6px 0 12px;
+    }
+
+    .kcal-hero .big {
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .kcal-hero .sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .progress-track {
+      height: 10px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .macro-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .macro-box {
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .macro-box .label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .macro-box .val {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-grid .full { grid-column: 1 / -1; }
+
+    label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-secondary { background: var(--surface-2); color: var(--text); }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; width: auto; }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    /* Quick-Add Chips */
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    /* Entry List */
+    .entry-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .entry-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      gap: 10px;
+    }
+
+    .entry-info { flex: 1; min-width: 0; }
+    .entry-name { font-weight: 600; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .entry-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .entry-kcal { font-weight: 700; font-size: 0.92rem; text-align: right; white-space: nowrap; }
+
+    /* Calendar (Stacked Month/Week Toggle) */
+    .cal-header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .cal-nav-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cal-month-title {
+      flex: 1;
+      text-align: center;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .cal-toggle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      margin-bottom: 12px;
+      width: 100%;
+    }
+
+    .cal-toggle-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .cal-toggle-btn.active {
+      background: var(--accent);
+      color: #082f49;
+    }
+
+    .cal-weekdays, .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .cal-weekdays div {
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 600;
+      padding-bottom: 4px;
+    }
+
+    .cal-day {
+      aspect-ratio: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .cal-day.empty {
+      background: transparent;
+      border-color: transparent;
+      cursor: default;
+    }
+
+    .cal-day.today {
+      border-color: var(--accent);
+    }
+
+    .cal-day.selected {
+      outline: 2px solid var(--text);
+      outline-offset: -2px;
+    }
+
+    .cal-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      margin-top: 3px;
+    }
+
+    .dot-green { background: var(--green); }
+    .dot-amber { background: var(--amber); }
+    .dot-red { background: var(--red); }
+
+    /* Stats */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .stat-box .label { font-size: 0.74rem; color: var(--muted); }
+    .stat-box .value { font-size: 1.25rem; font-weight: 800; margin-top: 3px; }
+
+    /* Bottom Nav */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+      z-index: 30;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 0;
+      cursor: pointer;
+    }
+
+    .nav-btn.active { color: var(--accent); }
+    .nav-icon { font-size: 1.2rem; line-height: 1; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      width: 100%;
+      max-width: 380px;
+    }
+
+    .modal h3 { margin: 0 0 8px 0; font-size: 1.05rem; }
+    .modal p { margin: 0 0 14px 0; font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+
+    .toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      z-index: 60;
+      display: none;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 14px 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>MacroSnap</h1>
+      <div class="subtitle" id="headerTarget">Target: 2,000 kcal · 170g P</div>
+    </div>
+    <button class="btn btn-secondary btn-sm" id="jumpTodayBtn">Today</button>
+  </header>
+
+  <main>
+    <!-- TODAY / LOG VIEW -->
+    <section id="view-today" class="view active">
+      <div class="date-bar">
+        <button id="prevDayBtn" aria-label="Previous day">‹</button>
+        <div class="date-label" id="activeDateLabel">Today</div>
+        <button id="nextDayBtn" aria-label="Next day">›</button>
+      </div>
+
+      <div class="card">
+        <div class="kcal-hero">
+          <div class="big" id="kcalRemaining">2,000</div>
+          <div class="sub" id="kcalSummary">kcal remaining · 0 / 2,000 eaten</div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="kcalBar" style="width: 0%; background: var(--accent);"></div>
+        </div>
+        <div class="macro-grid">
+          <div class="macro-box">
+            <div class="label">Protein</div>
+            <div class="val" id="pSummary">0 / 170g</div>
+          </div>
+          <div class="macro-box">
+            <div class="label">Carbs</div>
+            <div class="val" id="cSummary">0 / 195g</div>
+          </div>
+          <div class="macro-box">
+            <div class="label">Fat</div>
+            <div class="val" id="fSummary">0 / 60g</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Quick Add & Manual Entry</h2>
+        <div class="chips" id="quickAddChips">
+          <button class="chip" data-name="Whey Shake" data-k="130" data-p="25" data-c="3" data-f="2">Whey Shake</button>
+          <button class="chip" data-name="Chicken Rice Bowl" data-k="520" data-p="48" data-c="54" data-f="11">Chicken Bowl</button>
+          <button class="chip" data-name="Greek Yogurt Cup" data-k="150" data-p="20" data-c="10" data-f="0">Greek Yogurt</button>
+          <button class="chip" data-name="3 Eggs + Whites" data-k="290" data-p="34" data-c="2" data-f="15">Eggs + Whites</button>
+        </div>
+
+        <form id="entryForm" class="form-grid">
+          <div class="full">
+            <label for="foodName">Food / Meal Name</label>
+            <input id="foodName" type="text" placeholder="e.g., Turkey bowl" required />
+          </div>
+          <div>
+            <label for="foodKcal">Calories (kcal)</label>
+            <input id="foodKcal" type="number" inputmode="decimal" min="0" step="1" placeholder="450" required />
+          </div>
+          <div>
+            <label for="foodMult">Portion Multiplier</label>
+            <input id="foodMult" type="number" inputmode="decimal" min="0.1" step="0.1" value="1" />
+          </div>
+          <div>
+            <label for="foodP">Protein (g)</label>
+            <input id="foodP" type="number" inputmode="decimal" min="0" step="0.5" value="0" />
+          </div>
+          <div>
+            <label for="foodC">Carbs (g)</label>
+            <input id="foodC" type="number" inputmode="decimal" min="0" step="0.5" value="0" />
+          </div>
+          <div>
+            <label for="foodF">Fat (g)</label>
+            <input id="foodF" type="number" inputmode="decimal" min="0" step="0.5" value="0" />
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <button type="submit" class="btn btn-primary">+ Log Food</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">
+          Logged Today
+          <span style="font-size:0.78rem; color:var(--muted);" id="entryCount">0 items</span>
+        </h2>
+        <div class="entry-list" id="entryList"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Morning Weigh-In</h2>
+        <form id="weightForm" style="display:flex; gap:8px; align-items:flex-end;">
+          <div style="flex:1;">
+            <label for="weightInput">Body Weight (lbs)</label>
+            <input id="weightInput" type="number" inputmode="decimal" step="0.1" placeholder="e.g., 198.4" />
+          </div>
+          <button type="submit" class="btn btn-secondary" style="width:auto; padding:10px 14px;">Save</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- CALENDAR VIEW -->
+    <section id="view-calendar" class="view">
+      <div class="card">
+        <div class="cal-header-top">
+          <button class="cal-nav-btn" id="calPrevBtn" aria-label="Previous period">‹</button>
+          <div class="cal-month-title" id="calTitle">Month Year</div>
+          <button class="cal-nav-btn" id="calNextBtn" aria-label="Next period">›</button>
+        </div>
+
+        <!-- Stacked full-width Month / Week toggle -->
+        <div class="cal-toggle-row" role="tablist" aria-label="Calendar view mode">
+          <button class="cal-toggle-btn active" id="modeMonthBtn" type="button">Month</button>
+          <button class="cal-toggle-btn" id="modeWeekBtn" type="button">Week</button>
+        </div>
+
+        <div class="cal-weekdays">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+      <div class="card" id="calDayDetail">
+        <h2 class="card-title" id="calDetailTitle">Selected Day</h2>
+        <div id="calDetailBody" class="empty-state">Tap any day above to inspect totals.</div>
+        <button class="btn btn-secondary" id="openSelectedDayBtn" style="margin-top:10px;">Open in Today / Log</button>
+      </div>
+    </section>
+
+    <!-- STATS & BACKUP VIEW -->
+    <section id="view-stats" class="view">
+      <div class="card">
+        <h2 class="card-title">7-Day Averages</h2>
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="label">Avg Calories</div>
+            <div class="value" id="statAvgKcal">—</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Avg Protein</div>
+            <div class="value" id="statAvgP">—</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Days Logged (7d)</div>
+            <div class="value" id="statDaysLogged">0 / 7</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Latest Weight</div>
+            <div class="value" id="statWeight">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Daily Targets</h2>
+        <form id="targetsForm" class="form-grid">
+          <div>
+            <label for="tKcal">Calories (kcal)</label>
+            <input id="tKcal" type="number" inputmode="numeric" required />
+          </div>
+          <div>
+            <label for="tP">Protein (g)</label>
+            <input id="tP" type="number" inputmode="numeric" required />
+          </div>
+          <div>
+            <label for="tC">Carbs (g)</label>
+            <input id="tC" type="number" inputmode="numeric" required />
+          </div>
+          <div>
+            <label for="tF">Fat (g)</label>
+            <input id="tF" type="number" inputmode="numeric" required />
+          </div>
+          <div class="full">
+            <button type="submit" class="btn btn-primary">Save Targets</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Backup & Restore (JSON)</h2>
+        <p style="font-size:0.82rem; color:var(--muted); margin:0 0 10px 0;">
+          Your logs live in this browser's local storage. Export a JSON backup anytime or restore on a new device.
+        </p>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="exportJsonBtn" type="button">Export JSON</button>
+          <button class="btn btn-secondary" id="importJsonBtn" type="button">Import JSON</button>
+        </div>
+        <input type="file" id="importFileInput" accept="application/json,.json" style="display:none;" />
+        <button class="btn btn-danger" id="clearAllBtn" type="button" style="margin-top:10px;">Clear All Data</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Import Confirmation Modal -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal">
+      <h3>Restore Backup</h3>
+      <p id="importModalSummary">Ready to import backup data.</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="confirmMergeBtn" type="button">Merge Data</button>
+        <button class="btn btn-danger" id="confirmReplaceBtn" type="button">Replace All</button>
+      </div>
+      <button class="btn btn-secondary" id="cancelImportBtn" type="button" style="margin-top:8px;">Cancel</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-view="today">
+      <span class="nav-icon">🍽️</span>
+      <span>Today / Log</span>
+    </button>
+    <button class="nav-btn" data-view="calendar">
+      <span class="nav-icon">📅</span>
+      <span>Calendar</span>
+    </button>
+    <button class="nav-btn" data-view="stats">
+      <span class="nav-icon">📊</span>
+      <span>Stats</span>
+    </button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = "macrosnap_v1_state";
+
+    const DEFAULT_STATE = {
+      targets: { kcal: 2000, p: 170, c: 195, f: 60 },
+      logs: {},     // { "YYYY-MM-DD": [{ id, name, kcal, p, c, f, mult }] }
+      weights: {}   // { "YYYY-MM-DD": 198.5 }
+    };
+
+    function toDateKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatPrettyDate(key) {
+      const todayKey = toDateKey(new Date());
+      if (key === todayKey) return "Today";
+      const d = parseDateKey(key);
+      return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          targets: { ...DEFAULT_STATE.targets, ...(parsed.targets || {}) },
+          logs: parsed.logs && typeof parsed.logs === "object" ? parsed.logs : {},
+          weights: parsed.weights && typeof parsed.weights === "object" ? parsed.weights : {}
+        };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    let state = loadState();
+    let activeDateKey = toDateKey(new Date());
+    let calCursor = new Date();
+    let calMode = "month"; // "month" | "week"
+    let pendingImportData = null;
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2200);
+    }
+
+    function getDayTotals(dateKey) {
+      const items = state.logs[dateKey] || [];
+      return items.reduce(
+        (acc, item) => ({
+          kcal: acc.kcal + Number(item.kcal || 0),
+          p: acc.p + Number(item.p || 0),
+          c: acc.c + Number(item.c || 0),
+          f: acc.f + Number(item.f || 0)
+        }),
+        { kcal: 0, p: 0, c: 0, f: 0 }
+      );
+    }
+
+    function renderToday() {
+      const t = state.targets;
+      document.getElementById("headerTarget").textContent =
+        `Target: ${t.kcal.toLocaleString()} kcal · ${t.p}g P`;
+      document.getElementById("activeDateLabel").textContent = formatPrettyDate(activeDateKey);
+
+      const totals = getDayTotals(activeDateKey);
+      const rem = Math.round(t.kcal - totals.kcal);
+      const pct = Math.min(100, t.kcal > 0 ? Math.round((totals.kcal / t.kcal) * 100) : 0);
+
+      document.getElementById("kcalRemaining").textContent =
+        rem >= 0 ? rem.toLocaleString() : `${Math.abs(rem).toLocaleString()} over`;
+      document.getElementById("kcalSummary").textContent =
+        `${Math.round(totals.kcal).toLocaleString()} / ${t.kcal.toLocaleString()} kcal eaten`;
+
+      const bar = document.getElementById("kcalBar");
+      bar.style.width = `${pct}%`;
+      bar.style.background =
+        totals.kcal > t.kcal * 1.05 ? "var(--red)" :
+        totals.kcal >= t.kcal * 0.85 ? "var(--green)" : "var(--accent)";
+
+      document.getElementById("pSummary").textContent = `${Math.round(totals.p)} / ${t.p}g`;
+      document.getElementById("cSummary").textContent = `${Math.round(totals.c)} / ${t.c}g`;
+      document.getElementById("fSummary").textContent = `${Math.round(totals.f)} / ${t.f}g`;
+
+      const items = state.logs[activeDateKey] || [];
+      document.getElementById("entryCount").textContent =
+        `${items.length} ${items.length === 1 ? "item" : "items"}`;
+
+      const list = document.getElementById("entryList");
+      if (!items.length) {
+        list.innerHTML = `<div class="empty-state">No entries logged for this day yet.</div>`;
+      } else {
+        list.innerHTML = items.map(item => `
+          <div class="entry-item">
+            <div class="entry-info">
+              <div class="entry-name">${escapeHtml(item.name)}</div>
+              <div class="entry-meta">P ${Math.round(item.p)}g · C ${Math.round(item.c)}g · F ${Math.round(item.f)}g${item.mult && item.mult !== 1 ? ` · ×${item.mult}` : ""}</div>
+            </div>
+            <div class="entry-kcal">${Math.round(item.kcal)} kcal</div>
+            <button class="btn btn-danger btn-sm" onclick="deleteEntry('${item.id}')" aria-label="Delete entry">✕</button>
+          </div>
+        `).join("");
+      }
+
+      document.getElementById("weightInput").value = state.weights[activeDateKey] ?? "";
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    function deleteEntry(id) {
+      state.logs[activeDateKey] = (state.logs[activeDateKey] || []).filter(i => i.id !== id);
+      saveState();
+      renderAll();
+      showToast("Entry removed");
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById("calGrid");
+      const title = document.getElementById("calTitle");
+      const todayKey = toDateKey(new Date());
+      grid.innerHTML = "";
+
+      document.getElementById("modeMonthBtn").classList.toggle("active", calMode === "month");
+      document.getElementById("modeWeekBtn").classList.toggle("active", calMode === "week");
+
+      if (calMode === "month") {
+        const y = calCursor.getFullYear();
+        const m = calCursor.getMonth();
+        title.textContent = calCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+        const firstDay = new Date(y, m, 1).getDay();
+        const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+        for (let i = 0; i < firstDay; i++) {
+          const empty = document.createElement("div");
+          empty.className = "cal-day empty";
+          grid.appendChild(empty);
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+          const key = toDateKey(new Date(y, m, d));
+          grid.appendChild(buildCalDayCell(key, d, todayKey));
+        }
+      } else {
+        const start = new Date(calCursor);
+        start.setDate(calCursor.getDate() - start.getDay());
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        title.textContent = `${start.toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${end.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+
+        for (let i = 0; i < 7; i++) {
+          const cur = new Date(start);
+          cur.setDate(start.getDate() + i);
+          const key = toDateKey(cur);
+          grid.appendChild(buildCalDayCell(key, cur.getDate(), todayKey));
+        }
+      }
+
+      renderCalDayDetail();
+    }
+
+    function buildCalDayCell(key, dayNum, todayKey) {
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cal-day";
+      if (key === todayKey) cell.classList.add("today");
+      if (key === activeDateKey) cell.classList.add("selected");
+
+      const numSpan = document.createElement("span");
+      numSpan.textContent = dayNum;
+      cell.appendChild(numSpan);
+
+      const items = state.logs[key] || [];
+      if (items.length > 0) {
+        const { kcal } = getDayTotals(key);
+        const dot = document.createElement("span");
+        dot.className = "cal-dot " + (
+          kcal <= state.targets.kcal * 1.05 && kcal >= state.targets.kcal * 0.8 ? "dot-green" :
+          kcal > state.targets.kcal * 1.05 ? "dot-red" : "dot-amber"
+        );
+        cell.appendChild(dot);
+      }
+
+      cell.addEventListener("click", () => {
+        activeDateKey = key;
+        renderCalendar();
+      });
+      return cell;
+    }
+
+    function renderCalDayDetail() {
+      const totals = getDayTotals(activeDateKey);
+      const items = state.logs[activeDateKey] || [];
+      document.getElementById("calDetailTitle").textContent = formatPrettyDate(activeDateKey);
+      const body = document.getElementById("calDetailBody");
+      if (!items.length && !state.weights[activeDateKey]) {
+        body.innerHTML = "No food or weight logged on this day.";
+        body.className = "empty-state";
+      } else {
+        body.className = "";
+        body.innerHTML = `
+          <div style="font-size:0.9rem; line-height:1.6;">
+            <strong>${Math.round(totals.kcal).toLocaleString()}</strong> / ${state.targets.kcal.toLocaleString()} kcal<br/>
+            Protein: <strong>${Math.round(totals.p)}g</strong> · Carbs: <strong>${Math.round(totals.c)}g</strong> · Fat: <strong>${Math.round(totals.f)}g</strong>
+            ${state.weights[activeDateKey] ? `<br/>Weight: <strong>${state.weights[activeDateKey]} lbs</strong>` : ""}
+          </div>
+        `;
+      }
+    }
+
+    function renderStats() {
+      const now = new Date();
+      let sumK = 0, sumP = 0, loggedDays = 0;
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const key = toDateKey(d);
+        const items = state.logs[key] || [];
+        if (items.length) {
+          const t = getDayTotals(key);
+          sumK += t.kcal;
+          sumP += t.p;
+          loggedDays++;
+        }
+      }
+
+      document.getElementById("statAvgKcal").textContent = loggedDays ? `${Math.round(sumK / loggedDays).toLocaleString()} kcal` : "—";
+      document.getElementById("statAvgP").textContent = loggedDays ? `${Math.round(sumP / loggedDays)}g` : "—";
+      document.getElementById("statDaysLogged").textContent = `${loggedDays} / 7`;
+
+      const weightKeys = Object.keys(state.weights).sort();
+      const latestW = weightKeys.length ? state.weights[weightKeys[weightKeys.length - 1]] : null;
+      document.getElementById("statWeight").textContent = latestW ? `${latestW} lbs` : "—";
+
+      document.getElementById("tKcal").value = state.targets.kcal;
+      document.getElementById("tP").value = state.targets.p;
+      document.getElementById("tC").value = state.targets.c;
+      document.getElementById("tF").value = state.targets.f;
+    }
+
+    function renderAll() {
+      renderToday();
+      renderCalendar();
+      renderStats();
+    }
+
+    function switchView(name) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(`view-${name}`).classList.add("active");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+      if (name === "calendar") renderCalendar();
+      if (name === "stats") renderStats();
+    }
+
+    // Event Listeners
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    document.getElementById("jumpTodayBtn").addEventListener("click", () => {
+      activeDateKey = toDateKey(new Date());
+      calCursor = new Date();
+      renderAll();
+      switchView("today");
+    });
+
+    document.getElementById("prevDayBtn").addEventListener("click", () => {
+      const d = parseDateKey(activeDateKey);
+      d.setDate(d.getDate() - 1);
+      activeDateKey = toDateKey(d);
+      renderToday();
+    });
+
+    document.getElementById("nextDayBtn").addEventListener("click", () => {
+      const d = parseDateKey(activeDateKey);
+      d.setDate(d.getDate() + 1);
+      activeDateKey = toDateKey(d);
+      renderToday();
+    });
+
+    document.getElementById("quickAddChips").addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      document.getElementById("foodName").value = chip.dataset.name;
+      document.getElementById("foodKcal").value = chip.dataset.k;
+      document.getElementById("foodP").value = chip.dataset.p;
+      document.getElementById("foodC").value = chip.dataset.c;
+      document.getElementById("foodF").value = chip.dataset.f;
+      document.getElementById("foodMult").value = 1;
+      showToast(`Filled ${chip.dataset.name}`);
+    });
+
+    document.getElementById("entryForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const mult = Math.max(0.1, Number(document.getElementById("foodMult").value) || 1);
+      const entry = {
+        id: String(Date.now() + Math.random()),
+        name: document.getElementById("foodName").value.trim(),
+        kcal: Number(document.getElementById("foodKcal").value || 0) * mult,
+        p: Number(document.getElementById("foodP").value || 0) * mult,
+        c: Number(document.getElementById("foodC").value || 0) * mult,
+        f: Number(document.getElementById("foodF").value || 0) * mult,
+        mult
+      };
+      if (!state.logs[activeDateKey]) state.logs[activeDateKey] = [];
+      state.logs[activeDateKey].push(entry);
+      saveState();
+      e.target.reset();
+      document.getElementById("foodMult").value = 1;
+      renderAll();
+      showToast("Food logged!");
+    });
+
+    document.getElementById("weightForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = parseFloat(document.getElementById("weightInput").value);
+      if (isNaN(val) || val <= 0) {
+        delete state.weights[activeDateKey];
+      } else {
+        state.weights[activeDateKey] = Number(val.toFixed(1));
+      }
+      saveState();
+      renderStats();
+      showToast("Weight saved!");
+    });
+
+    // Calendar Controls
+    document.getElementById("modeMonthBtn").addEventListener("click", () => {
+      calMode = "month";
+      renderCalendar();
+    });
+
+    document.getElementById("modeWeekBtn").addEventListener("click", () => {
+      calMode = "week";
+      renderCalendar();
+    });
+
+    document.getElementById("calPrevBtn").addEventListener("click", () => {
+      if (calMode === "month") calCursor.setMonth(calCursor.getMonth() - 1);
+      else calCursor.setDate(calCursor.getDate() - 7);
+      renderCalendar();
+    });
+
+    document.getElementById("calNextBtn").addEventListener("click", () => {
+      if (calMode === "month") calCursor.setMonth(calCursor.getMonth() + 1);
+      else calCursor.setDate(calCursor.getDate() + 7);
+      renderCalendar();
+    });
+
+    document.getElementById("openSelectedDayBtn").addEventListener("click", () => {
+      renderToday();
+      switchView("today");
+    });
+
+    // Targets
+    document.getElementById("targetsForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.targets = {
+        kcal: Number(document.getElementById("tKcal").value) || 2000,
+        p: Number(document.getElementById("tP").value) || 170,
+        c: Number(document.getElementById("tC").value) || 195,
+        f: Number(document.getElementById("tF").value) || 60
+      };
+      saveState();
+      renderAll();
+      showToast("Targets updated!");
+    });
+
+    // Export JSON Backup
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const dateStr = toDateKey(new Date());
+      const payload = {
+        app: "MacroSnap",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: state
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `macrosnap-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Backup exported!");
+    });
+
+    // Import JSON Backup
+    document.getElementById("importJsonBtn").addEventListener("click", () => {
+      document.getElementById("importFileInput").click();
+    });
+
+    document.getElementById("importFileInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const candidate = parsed.data ? parsed.data : parsed;
+          if (!candidate || typeof candidate !== "object" || (!candidate.logs && !candidate.targets && !candidate.weights)) {
+            throw new Error("Invalid backup format");
+          }
+          pendingImportData = {
+            targets: { ...DEFAULT_STATE.targets, ...(candidate.targets || {}) },
+            logs: candidate.logs && typeof candidate.logs === "object" ? candidate.logs : {},
+            weights: candidate.weights && typeof candidate.weights === "object" ? candidate.weights : {}
+          };
+          const dayCount = Object.keys(pendingImportData.logs).length;
+          const weightCount = Object.keys(pendingImportData.weights).length;
+          document.getElementById("importModalSummary").textContent =
+            `Found ${dayCount} logged day(s) and ${weightCount} weigh-in(s). Do you want to merge into your current data or replace everything?`;
+          document.getElementById("importModal").classList.add("open");
+        } catch {
+          showToast("Invalid JSON backup file");
+        }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("confirmMergeBtn").addEventListener("click", () => {
+      if (!pendingImportData) return;
+      state.targets = { ...state.targets, ...pendingImportData.targets };
+      state.weights = { ...state.weights, ...pendingImportData.weights };
+      for (const [key, items] of Object.entries(pendingImportData.logs)) {
+        const existing = state.logs[key] || [];
+        const existingIds = new Set(existing.map(i => i.id));
+        const merged = [...existing];
+        for (const item of items) {
+          if (!existingIds.has(item.id)) merged.push(item);
+        }
+        state.logs[key] = merged;
+      }
+      saveState();
+      pendingImportData = null;
+      document.getElementById("importModal").classList.remove("open");
+      renderAll();
+      showToast("Backup merged!");
+    });
+
+    document.getElementById("confirmReplaceBtn").addEventListener("click", () => {
+      if (!pendingImportData) return;
+      state = pendingImportData;
+      saveState();
+      pendingImportData = null;
+      document.getElementById("importModal").classList.remove("open");
+      renderAll();
+      showToast("Backup restored!");
+    });
+
+    document.getElementById("cancelImportBtn").addEventListener("click", () => {
+      pendingImportData = null;
+      document.getElementById("importModal").classList.remove("open");
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      if (!confirm("Delete all MacroSnap logs, weights, and custom targets from this browser?")) return;
+      state = structuredClone(DEFAULT_STATE);
+      saveState();
+      renderAll();
+      showToast("All data cleared");
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
