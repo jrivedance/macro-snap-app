@@ -474,6 +474,62 @@
       display: none;
     }
 
+    /* Photo Snap (Gemini AI) */
+    .snap-preview-wrap {
+      display: none;
+      margin-top: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .snap-preview-wrap.visible { display: block; }
+
+    .snap-preview-img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 8px;
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .snap-result-note {
+      margin-top: 10px;
+      padding: 9px 11px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      font-size: 0.82rem;
+      color: var(--text);
+      line-height: 1.4;
+      display: none;
+    }
+
+    .snap-result-note.visible { display: block; }
+
+    .snap-error {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 10px;
+      font-size: 0.8rem;
+      color: #fca5a5;
+      display: none;
+    }
+
+    .snap-error.visible { display: block; }
+
+    .key-status {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .key-status.ok { color: var(--green); }
+
     .empty-state {
       text-align: center;
       color: var(--muted);
@@ -522,6 +578,32 @@
             <div class="val" id="fSummary">0 / 60g</div>
           </div>
         </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">
+          Snap Meal Photo
+          <span style="font-size:0.74rem; color:var(--accent); font-weight:600;">Gemini AI</span>
+        </h2>
+        <div class="btn-row" style="margin-top:0;">
+          <button class="btn btn-primary" id="takePhotoBtn" type="button">📷 Take Photo</button>
+          <button class="btn btn-secondary" id="choosePhotoBtn" type="button">🖼️ Choose Photo</button>
+        </div>
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" />
+        <input type="file" id="libraryInput" accept="image/*" style="display:none;" />
+
+        <div class="snap-preview-wrap" id="snapPreviewWrap">
+          <img id="snapPreviewImg" class="snap-preview-img" alt="Meal preview" />
+          <label for="snapNoteInput">Optional Note (portion, brand, sauce, etc.)</label>
+          <input id="snapNoteInput" type="text" placeholder="e.g., half portion, grilled in 1 tbsp oil" />
+          <div class="btn-row">
+            <button class="btn btn-primary" id="analyzePhotoBtn" type="button">✨ Analyze with Gemini</button>
+            <button class="btn btn-secondary" id="clearPhotoBtn" type="button">Remove</button>
+          </div>
+        </div>
+
+        <div class="snap-result-note" id="snapResultNote"></div>
+        <div class="snap-error" id="snapError"></div>
       </div>
 
       <div class="card">
@@ -659,6 +741,35 @@
             <button type="submit" class="btn btn-primary">Save Targets</button>
           </div>
         </form>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Gemini AI Settings</h2>
+        <p style="font-size:0.8rem; color:var(--muted); margin:0 0 10px 0;">
+          Stored only in this browser (never uploaded to GitHub or included in JSON backups).
+          Get a key at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" style="color:var(--accent);">Google AI Studio</a>.
+        </p>
+        <form id="geminiSettingsForm" class="form-grid">
+          <div class="full">
+            <label for="geminiApiKeyInput">Gemini API Key</label>
+            <div style="display:flex; gap:8px;">
+              <input id="geminiApiKeyInput" type="password" placeholder="AIza..." autocomplete="off" style="flex:1;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="toggleKeyVisBtn">Show</button>
+            </div>
+          </div>
+          <div class="full">
+            <label for="geminiModelSelect">Model</label>
+            <select id="geminiModelSelect">
+              <option value="gemini-helium">gemini-helium (Fast & recommended)</option>
+              <option value="gemini-4-carbon">gemini-4-carbon (Highest reasoning)</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Legacy fast)</option>
+            </select>
+          </div>
+          <div class="full">
+            <button type="submit" class="btn btn-primary">Save AI Settings</button>
+          </div>
+        </form>
+        <div class="key-status" id="geminiKeyStatus"></div>
       </div>
 
       <div class="card">
@@ -1191,6 +1302,213 @@
       showToast("All data cleared");
     });
 
+    // --- Gemini AI Photo Snap ---
+    const GEMINI_KEY_STORAGE = "macrosnap_gemini_api_key";
+    const GEMINI_MODEL_STORAGE = "macrosnap_gemini_model";
+    let pendingSnapBase64 = null;
+    let pendingSnapMime = "image/jpeg";
+
+    function loadGeminiSettingsUI() {
+      const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+      const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-helium";
+      document.getElementById("geminiApiKeyInput").value = savedKey;
+      const modelSel = document.getElementById("geminiModelSelect");
+      if ([...modelSel.options].some(o => o.value === savedModel)) {
+        modelSel.value = savedModel;
+      }
+      const status = document.getElementById("geminiKeyStatus");
+      if (savedKey) {
+        status.textContent = "✓ API key saved on this device";
+        status.className = "key-status ok";
+      } else {
+        status.textContent = "No API key saved yet — paste one above to enable photo snap.";
+        status.className = "key-status";
+      }
+    }
+
+    document.getElementById("toggleKeyVisBtn").addEventListener("click", () => {
+      const inp = document.getElementById("geminiApiKeyInput");
+      const btn = document.getElementById("toggleKeyVisBtn");
+      const isHidden = inp.type === "password";
+      inp.type = isHidden ? "text" : "password";
+      btn.textContent = isHidden ? "Hide" : "Show";
+    });
+
+    document.getElementById("geminiSettingsForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const key = document.getElementById("geminiApiKeyInput").value.trim();
+      const model = document.getElementById("geminiModelSelect").value;
+      if (key) localStorage.setItem(GEMINI_KEY_STORAGE, key);
+      else localStorage.removeItem(GEMINI_KEY_STORAGE);
+      localStorage.setItem(GEMINI_MODEL_STORAGE, model);
+      loadGeminiSettingsUI();
+      showToast(key ? "Gemini AI settings saved!" : "API key removed");
+    });
+
+    function showSnapError(msg) {
+      const el = document.getElementById("snapError");
+      if (!msg) {
+        el.textContent = "";
+        el.classList.remove("visible");
+      } else {
+        el.textContent = msg;
+        el.classList.add("visible");
+      }
+    }
+
+    function showSnapNote(msg) {
+      const el = document.getElementById("snapResultNote");
+      if (!msg) {
+        el.textContent = "";
+        el.classList.remove("visible");
+      } else {
+        el.textContent = msg;
+        el.classList.add("visible");
+      }
+    }
+
+    function clearSnapPhoto() {
+      pendingSnapBase64 = null;
+      document.getElementById("snapPreviewWrap").classList.remove("visible");
+      document.getElementById("snapPreviewImg").removeAttribute("src");
+      document.getElementById("snapNoteInput").value = "";
+      document.getElementById("cameraInput").value = "";
+      document.getElementById("libraryInput").value = "";
+      showSnapError("");
+      showSnapNote("");
+    }
+
+    function compressImageToJpeg(file, maxDim = 1024, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Could not decode image."));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              const scale = maxDim / Math.max(width, height);
+              width = Math.round(width * scale);
+              height = Math.round(height * scale);
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL("image/jpeg", quality);
+            resolve({ dataUrl, base64: dataUrl.split(",")[1], mimeType: "image/jpeg" });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleSelectedPhoto(file) {
+      if (!file) return;
+      showSnapError("");
+      showSnapNote("");
+      try {
+        const { dataUrl, base64, mimeType } = await compressImageToJpeg(file);
+        pendingSnapBase64 = base64;
+        pendingSnapMime = mimeType;
+        document.getElementById("snapPreviewImg").src = dataUrl;
+        document.getElementById("snapPreviewWrap").classList.add("visible");
+      } catch (err) {
+        showSnapError(err.message || "Could not load photo.");
+      }
+    }
+
+    document.getElementById("takePhotoBtn").addEventListener("click", () => {
+      document.getElementById("cameraInput").click();
+    });
+
+    document.getElementById("choosePhotoBtn").addEventListener("click", () => {
+      document.getElementById("libraryInput").click();
+    });
+
+    document.getElementById("cameraInput").addEventListener("change", (e) => handleSelectedPhoto(e.target.files[0]));
+    document.getElementById("libraryInput").addEventListener("change", (e) => handleSelectedPhoto(e.target.files[0]));
+    document.getElementById("clearPhotoBtn").addEventListener("click", clearSnapPhoto);
+
+    document.getElementById("analyzePhotoBtn").addEventListener("click", async () => {
+      if (!pendingSnapBase64) return;
+      const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+      const model = localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-helium";
+
+      if (!apiKey) {
+        showToast("Add your Gemini API key in Stats");
+        switchView("stats");
+        document.getElementById("geminiApiKeyInput").focus();
+        return;
+      }
+
+      const btn = document.getElementById("analyzePhotoBtn");
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Analyzing...";
+      showSnapError("");
+      showSnapNote("");
+
+      const extraNote = document.getElementById("snapNoteInput").value.trim();
+      const promptText = [
+        "Estimate the nutrition facts for the meal in this photo.",
+        extraNote ? `User context: ${extraNote}` : "",
+        "Return ONLY valid JSON with these exact keys:",
+        '{"name":"Short meal name","kcal":0,"p":0,"c":0,"f":0,"notes":"Brief 1-sentence breakdown of items and estimated portions"}',
+        "Use realistic integer/one-decimal numbers for kcal, p (protein g), c (carbs g), and f (fat g)."
+      ].filter(Boolean).join("\n");
+
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: promptText },
+                { inline_data: { mime_type: pendingSnapMime, data: pendingSnapBase64 } }
+              ]
+            }],
+            generationConfig: { responseMimeType: "application/json" }
+          })
+        });
+
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data?.error?.message || `API error (${resp.status})`);
+        }
+
+        const rawText = (data?.candidates?.[0]?.content?.parts || [])
+          .map(p => p.text || "")
+          .join("")
+          .trim();
+
+        const cleaned = rawText.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/, "").trim();
+        const est = JSON.parse(cleaned);
+
+        document.getElementById("foodName").value = est.name || "Photo Meal";
+        document.getElementById("foodKcal").value = Math.round(Number(est.kcal) || 0);
+        document.getElementById("foodP").value = Number((Number(est.p) || 0).toFixed(1));
+        document.getElementById("foodC").value = Number((Number(est.c) || 0).toFixed(1));
+        document.getElementById("foodF").value = Number((Number(est.f) || 0).toFixed(1));
+        document.getElementById("foodMult").value = 1;
+
+        showSnapNote(`Estimated: ${est.name || "Meal"} (${Math.round(Number(est.kcal) || 0)} kcal). ${est.notes || ""} Review below and tap "+ Log Food".`);
+        showToast("Macros filled! Review & tap + Log Food");
+        document.getElementById("entryForm").scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (err) {
+        showSnapError(`Could not analyze photo: ${err.message || err}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    });
+
+    loadGeminiSettingsUI();
     renderAll();
   </script>
 </body>
